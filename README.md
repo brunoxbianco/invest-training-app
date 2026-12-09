@@ -1,20 +1,20 @@
 # Invest Training App
 
-Aplikacja do nauki inwestowania oparta o realistyczny symulator **paper tradingu** na rynku amerykańskim (akcje i ETF-y US), działająca lokalnie jako natywna aplikacja desktopowa (Windows / Tauri v2) z architekturą przygotowaną pod przyszłą aplikację mobilną i konta w chmurze.
+An app for learning how to invest, based on a realistic **paper trading** simulator for the U.S. market (U.S. stocks and ETFs), running locally as a native desktop application (Windows / Tauri v2) with an architecture designed to support a future mobile app and cloud-based accounts.
 
-## Architektura monorepo
+## Monorepo Architecture
 
-- `packages/shared` — współdzielone typy domenowe, kody błędów (i18n-ready), kalendarz giełdy US (NYSE/NASDAQ, święta, DST) oraz matematyka portfela i FX.
-- `apps/api` — lokalny backend Fastify (TypeScript) + Drizzle ORM + SQLite (gotowy pod migrację do PostgreSQL i Auth), silnik realizacji zleceń z ochroną przed nieaktualnymi cenami (Anti-Stale-Price Guard) oraz warstwa danych rynkowych (Finnhub + Yahoo Finance).
-- `apps/desktop` — natywna aplikacja desktopowa Tauri v2 + React + TypeScript + Tailwind CSS + TradingView Lightweight Charts + wielojęzyczność (`PL` / `EN`).
+- `packages/shared` - shared domain types, error codes (i18n-ready), the U.S. stock market calendar (NYSE/NASDAQ, holidays, DST), and portfolio and FX math.
+- `apps/api` - local Fastify backend (TypeScript) + Drizzle ORM + SQLite (ready for migration to PostgreSQL and Auth), an order execution engine with protection against outdated prices (Anti-Stale-Price Guard), and a market data layer (Finnhub + Yahoo Finance).
+- `apps/desktop` - a native desktop app built with Tauri v2, React, TypeScript, Tailwind CSS, TradingView Lightweight Charts, and multilingual support (`PL` / `EN`).
 
-## Wymagania
+## Requirements
 
 - Node.js `>= 20`
 - pnpm `>= 10`
-- Rust / Cargo (dla aplikacji desktopowej Tauri v2)
+- Rust / Cargo (for the Tauri v2 desktop application)
 
-## Uruchomienie (wkrótce po zakończeniu Fazy 0)
+## Launch (shortly after the completion of Phase 0)
 
 ```bash
 pnpm install
