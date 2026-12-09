@@ -1,25 +1,32 @@
 import crypto from 'node:crypto';
 import Fastify, { type FastifyInstance } from 'fastify';
 import cors from '@fastify/cors';
-import { and, eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import {
   APP_ERROR_CODES,
   CreatePortfolioSchema,
+  PlaceOrderSchema,
   SUPPORTED_CURRENCIES,
   UpdateSettingsSchema,
+  calculatePortfolioSummary,
+  calculateUnrealizedPositionPnl,
   getUsMarketStatus,
   type CandleInterval,
   type CurrencyCode,
 } from '@invest/shared';
 import { initDatabase, LOCAL_DEFAULT_USER_ID, type DatabaseContext } from './db/client.js';
-import { portfolios, userSettings, watchlistItems } from './db/schema.js';
+import { orders, portfolios, positions, trades, userSettings, watchlistItems } from './db/schema.js';
 import type { MarketDataProvider } from './providers/market-data.interface.js';
 import { CompositeMarketDataService } from './providers/composite-market-data.service.js';
+import { DomainError, OrderEngine } from './engine/order-matcher.js';
 
 export interface BuildAppOptions {
   databasePath: string;
   finnhubApiKey?: string;
+  maxQuoteAgeMs?: number;
   marketData?: MarketDataProvider;
+  nowProvider?: () => number;
+  startOrderEngineLoop?: boolean;
   logger?: boolean;
 }
 
@@ -27,6 +34,7 @@ export interface BuiltApp {
   app: FastifyInstance;
   dbContext: DatabaseContext;
   marketData: MarketDataProvider;
+  orderEngine: OrderEngine;
 }
 
 const VALID_CANDLE_INTERVALS = new Set<CandleInterval>(['1m', '5m', '15m', '1h', '1d', '1wk']);
@@ -44,6 +52,17 @@ export async function buildApp(options: BuildAppOptions): Promise<BuiltApp> {
       finnhubApiKey: options.finnhubApiKey ?? '',
     });
 
+  const orderEngine = new OrderEngine({
+    db,
+    marketData,
+    maxQuoteAgeMs: options.maxQuoteAgeMs ?? 60_000,
+    nowProvider: options.nowProvider,
+  });
+
+  if (options.startOrderEngineLoop) {
+    orderEngine.startBackgroundLoop(5000);
+  }
+
   const app = Fastify({
     logger: options.logger ?? false,
   });
@@ -52,7 +71,16 @@ export async function buildApp(options: BuildAppOptions): Promise<BuiltApp> {
     origin: true,
   });
 
+  app.setErrorHandler((err, _request, reply) => {
+    if (err instanceof DomainError) {
+      return reply.status(err.statusCode).send({ code: err.code });
+    }
+    app.log.error(err);
+    return reply.status(500).send({ code: APP_ERROR_CODES.INTERNAL_ERROR });
+  });
+
   app.addHook('onClose', async () => {
+    orderEngine.stopBackgroundLoop();
     marketData.close?.();
     dbContext.close();
   });
@@ -255,5 +283,175 @@ export async function buildApp(options: BuildAppOptions): Promise<BuiltApp> {
     return reply.status(204).send();
   });
 
-  return { app, dbContext, marketData };
+  // --- Orders, Positions, Trades & Portfolio Summary ---
+
+  app.post('/api/orders', async (request, reply) => {
+    const parsed = PlaceOrderSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.status(400).send({
+        code: APP_ERROR_CODES.VALIDATION,
+        details: parsed.error.flatten(),
+      });
+    }
+
+    const result = await orderEngine.placeOrder(parsed.data);
+    return reply.status(201).send(result);
+  });
+
+  app.post<{ Params: { id: string } }>('/api/orders/:id/cancel', async (request) => {
+    return orderEngine.cancelOrder(request.params.id);
+  });
+
+  app.get<{ Params: { id: string } }>('/api/portfolios/:id/orders', async (request, reply) => {
+    const [portfolio] = await db
+      .select()
+      .from(portfolios)
+      .where(
+        and(eq(portfolios.id, request.params.id), eq(portfolios.userId, LOCAL_DEFAULT_USER_ID)),
+      )
+      .limit(1);
+
+    if (!portfolio) {
+      return reply.status(404).send({ code: APP_ERROR_CODES.PORTFOLIO_NOT_FOUND });
+    }
+
+    return db
+      .select()
+      .from(orders)
+      .where(eq(orders.portfolioId, portfolio.id))
+      .orderBy(desc(orders.createdAt));
+  });
+
+  app.get<{ Params: { id: string } }>('/api/portfolios/:id/trades', async (request, reply) => {
+    const [portfolio] = await db
+      .select()
+      .from(portfolios)
+      .where(
+        and(eq(portfolios.id, request.params.id), eq(portfolios.userId, LOCAL_DEFAULT_USER_ID)),
+      )
+      .limit(1);
+
+    if (!portfolio) {
+      return reply.status(404).send({ code: APP_ERROR_CODES.PORTFOLIO_NOT_FOUND });
+    }
+
+    return db
+      .select()
+      .from(trades)
+      .where(eq(trades.portfolioId, portfolio.id))
+      .orderBy(desc(trades.executedAt));
+  });
+
+  app.get<{ Params: { id: string } }>('/api/portfolios/:id/positions', async (request, reply) => {
+    const [portfolio] = await db
+      .select()
+      .from(portfolios)
+      .where(
+        and(eq(portfolios.id, request.params.id), eq(portfolios.userId, LOCAL_DEFAULT_USER_ID)),
+      )
+      .limit(1);
+
+    if (!portfolio) {
+      return reply.status(404).send({ code: APP_ERROR_CODES.PORTFOLIO_NOT_FOUND });
+    }
+
+    const rawPositions = await db
+      .select()
+      .from(positions)
+      .where(eq(positions.portfolioId, portfolio.id));
+
+    const enriched = await Promise.all(
+      rawPositions.map(async (pos) => {
+        const quote = await marketData.getQuote(pos.symbol);
+        const fx = await marketData.getFxRate(
+          pos.instrumentCurrency as CurrencyCode,
+          portfolio.baseCurrency as CurrencyCode,
+        );
+        const currentPrice = quote?.price ?? pos.avgEntryPrice;
+        const currentFxRate = fx?.rate ?? pos.avgEntryFxRate;
+
+        const pnl = calculateUnrealizedPositionPnl({
+          quantity: pos.quantity,
+          avgEntryPrice: pos.avgEntryPrice,
+          avgEntryFxRate: pos.avgEntryFxRate,
+          currentPrice,
+          currentFxRate,
+        });
+
+        return {
+          ...pos,
+          currentPrice,
+          currentFxRate,
+          quoteSource: quote?.source ?? 'cache',
+          quoteTimestamp: quote?.quoteTimestamp ?? null,
+          isLive: quote?.isLive ?? false,
+          ...pnl,
+        };
+      }),
+    );
+
+    return enriched;
+  });
+
+  app.get<{ Params: { id: string } }>('/api/portfolios/:id/summary', async (request, reply) => {
+    const [portfolio] = await db
+      .select()
+      .from(portfolios)
+      .where(
+        and(eq(portfolios.id, request.params.id), eq(portfolios.userId, LOCAL_DEFAULT_USER_ID)),
+      )
+      .limit(1);
+
+    if (!portfolio) {
+      return reply.status(404).send({ code: APP_ERROR_CODES.PORTFOLIO_NOT_FOUND });
+    }
+
+    const rawPositions = await db
+      .select()
+      .from(positions)
+      .where(eq(positions.portfolioId, portfolio.id));
+
+    const valuedPositions = await Promise.all(
+      rawPositions.map(async (pos) => {
+        const quote = await marketData.getQuote(pos.symbol);
+        const fx = await marketData.getFxRate(
+          pos.instrumentCurrency as CurrencyCode,
+          portfolio.baseCurrency as CurrencyCode,
+        );
+        const currentPrice = quote?.price ?? pos.avgEntryPrice;
+        const currentFxRate = fx?.rate ?? pos.avgEntryFxRate;
+        const pnl = calculateUnrealizedPositionPnl({
+          quantity: pos.quantity,
+          avgEntryPrice: pos.avgEntryPrice,
+          avgEntryFxRate: pos.avgEntryFxRate,
+          currentPrice,
+          currentFxRate,
+        });
+
+        return {
+          symbol: pos.symbol,
+          costBasisBase: pnl.costBasisBase,
+          marketValueBase: pnl.marketValueBase,
+          unrealizedPnlBase: pnl.netPnlBase,
+        };
+      }),
+    );
+
+    const summary = calculatePortfolioSummary({
+      initialCash: portfolio.initialCash,
+      cashBalance: portfolio.cashBalance,
+      positions: valuedPositions,
+    });
+
+    return {
+      portfolio,
+      ...summary,
+    };
+  });
+
+  app.post('/api/engine/tick', async () => {
+    return orderEngine.processPendingOrders();
+  });
+
+  return { app, dbContext, marketData, orderEngine };
 }

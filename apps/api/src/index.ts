@@ -6,6 +6,8 @@ async function main() {
   const { app } = await buildApp({
     databasePath: config.databasePath,
     finnhubApiKey: config.finnhubApiKey,
+    maxQuoteAgeMs: config.maxQuoteAgeMs,
+    startOrderEngineLoop: true,
     logger: true,
   });
 
