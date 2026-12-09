@@ -1,12 +1,68 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { APP_ERROR_CODES } from '@invest/shared';
 import { buildApp, type BuiltApp } from './app.js';
+import type { MarketDataProvider } from './providers/market-data.interface.js';
+
+function createMockMarketData(): MarketDataProvider {
+  return {
+    async getQuote(symbol) {
+      if (symbol === 'AAPL') {
+        return {
+          symbol: 'AAPL',
+          price: 210.5,
+          currency: 'USD',
+          previousClose: 208,
+          change: 2.5,
+          changePercent: 1.2,
+          quoteTimestamp: Date.now(),
+          receivedAt: Date.now(),
+          source: 'finnhub_ws',
+          isLive: true,
+        };
+      }
+      return null;
+    },
+    async getCandles(symbol) {
+      if (symbol === 'AAPL') {
+        return [{ time: 1765200000, open: 208, high: 212, low: 207, close: 210.5, volume: 100000 }];
+      }
+      return [];
+    },
+    async searchSymbols(query) {
+      if (query.toUpperCase().includes('AAP')) {
+        return [
+          {
+            symbol: 'AAPL',
+            name: 'Apple Inc.',
+            exchange: 'NMS',
+            assetType: 'STOCK',
+            currency: 'USD',
+          },
+        ];
+      }
+      return [];
+    },
+    async getFxRate(from, to) {
+      if (from === 'USD' && to === 'PLN') {
+        return { from: 'USD', to: 'PLN', rate: 4.05, timestamp: Date.now(), source: 'yahoo' };
+      }
+      if (from === to) {
+        return { from, to, rate: 1, timestamp: Date.now(), source: 'identity' };
+      }
+      return null;
+    },
+  };
+}
 
 describe('API Server (Fastify + Drizzle SQLite)', () => {
   let ctx: BuiltApp;
 
   beforeEach(async () => {
-    ctx = await buildApp({ databasePath: ':memory:', logger: false });
+    ctx = await buildApp({
+      databasePath: ':memory:',
+      marketData: createMockMarketData(),
+      logger: false,
+    });
   });
 
   afterEach(async () => {
@@ -19,6 +75,47 @@ describe('API Server (Fastify + Drizzle SQLite)', () => {
     const body = res.json();
     expect(body.status).toBe('ok');
     expect(body.market.exchange).toBe('US');
+  });
+
+  it('serves market search, quotes, candles, and FX rates via MarketDataProvider', async () => {
+    const searchRes = await ctx.app.inject({ method: 'GET', url: '/api/market/search?q=AAPL' });
+    expect(searchRes.statusCode).toBe(200);
+    expect(searchRes.json()[0].symbol).toBe('AAPL');
+
+    const quoteRes = await ctx.app.inject({ method: 'GET', url: '/api/market/quote/aapl' });
+    expect(quoteRes.statusCode).toBe(200);
+    expect(quoteRes.json()).toMatchObject({ symbol: 'AAPL', price: 210.5, source: 'finnhub_ws' });
+
+    const missingQuote = await ctx.app.inject({ method: 'GET', url: '/api/market/quote/UNKNOWN' });
+    expect(missingQuote.statusCode).toBe(404);
+    expect(missingQuote.json().code).toBe(APP_ERROR_CODES.SYMBOL_NOT_FOUND);
+
+    const candlesRes = await ctx.app.inject({
+      method: 'GET',
+      url: '/api/market/candles/AAPL?interval=1d',
+    });
+    expect(candlesRes.statusCode).toBe(200);
+    expect(candlesRes.json()).toHaveLength(1);
+
+    const fxRes = await ctx.app.inject({ method: 'GET', url: '/api/market/fx?from=USD&to=PLN' });
+    expect(fxRes.statusCode).toBe(200);
+    expect(fxRes.json().rate).toBe(4.05);
+  });
+
+  it('manages user watchlist items (add, list, delete)', async () => {
+    const addRes = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/watchlist',
+      payload: { symbol: 'nvda' },
+    });
+    expect(addRes.statusCode).toBe(201);
+    expect(addRes.json().symbol).toBe('NVDA');
+
+    const listRes = await ctx.app.inject({ method: 'GET', url: '/api/watchlist' });
+    expect(listRes.json()).toHaveLength(1);
+
+    const delRes = await ctx.app.inject({ method: 'DELETE', url: '/api/watchlist/NVDA' });
+    expect(delRes.statusCode).toBe(204);
   });
 
   it('bootstraps default local user settings and allows PATCH updates', async () => {

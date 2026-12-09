@@ -5,6 +5,7 @@ async function main() {
   const config = loadConfig();
   const { app } = await buildApp({
     databasePath: config.databasePath,
+    finnhubApiKey: config.finnhubApiKey,
     logger: true,
   });
 
