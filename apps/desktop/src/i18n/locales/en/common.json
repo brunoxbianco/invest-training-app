@@ -1,0 +1,54 @@
+{
+  "app": {
+    "name": "Invest Training",
+    "subtitle": "US Paper Trading Simulator"
+  },
+  "nav": {
+    "dashboard": "Dashboard",
+    "market": "Market & Charts",
+    "orders": "Orders & History",
+    "settings": "Settings"
+  },
+  "marketStatus": {
+    "exchange": "US Market (NYSE / NASDAQ)",
+    "OPEN": "Market Open (Regular Hours)",
+    "PRE_MARKET": "Pre-market Session",
+    "AFTER_HOURS": "After-hours Session",
+    "CLOSED": "Market Closed",
+    "nextOpen": "Opens in",
+    "nextClose": "Closes in",
+    "apiConnected": "API Connected",
+    "apiOffline": "API Offline - start @invest/api"
+  },
+  "dashboard": {
+    "title": "Portfolio Overview",
+    "subtitle": "Local SQLite database connected. Select a portfolio or explore the US market.",
+    "portfoliosTitle": "Your Portfolios",
+    "cashBalance": "Cash Balance",
+    "initialCash": "Initial Cash",
+    "baseCurrency": "Base Currency",
+    "comingNext": "Next commit adds multi-currency portfolio creation, open positions, and Stock vs FX P&L breakdown."
+  },
+  "placeholder": {
+    "marketTitle": "US Market & Charts",
+    "marketDesc": "Symbol search, watchlist, interactive TradingView candlestick chart, and Order Ticket will arrive in Commit #9.",
+    "ordersTitle": "Active Orders & Trade History",
+    "ordersDesc": "Pending and open orders queue, cancellation, and executed trade history with quote freshness audit.",
+    "settingsTitle": "Realism & Language Settings",
+    "settingsDesc": "Configure market hours enforcement, commissions, FX spread, fractional shares, and Beginner / Pro UI mode."
+  },
+  "errors": {
+    "ERR_VALIDATION": "Invalid input data.",
+    "ERR_INSUFFICIENT_FUNDS": "Insufficient cash balance in portfolio.",
+    "ERR_INSUFFICIENT_SHARES": "Insufficient shares available to sell.",
+    "ERR_MARKET_CLOSED": "US market is currently closed - order queued until session open.",
+    "ERR_STALE_QUOTE": "Quote is stale - execution paused by Anti-Stale-Price Guard.",
+    "ERR_QUOTE_BEFORE_SESSION_OPEN": "Waiting for the first fresh print from the current trading session.",
+    "ERR_FRACTIONAL_SHARES_DISABLED": "Fractional shares are disabled in settings.",
+    "ERR_ORDER_NOT_CANCELLABLE": "This order can no longer be cancelled.",
+    "ERR_PORTFOLIO_NOT_FOUND": "Portfolio not found.",
+    "ERR_SYMBOL_NOT_FOUND": "Symbol not found.",
+    "ERR_FX_RATE_UNAVAILABLE": "Unable to fetch FX exchange rate.",
+    "ERR_INTERNAL_ERROR": "Internal server error."
+  }
+}

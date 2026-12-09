@@ -1,0 +1,54 @@
+{
+  "app": {
+    "name": "Invest Training",
+    "subtitle": "Symulator Paper Tradingu (US)"
+  },
+  "nav": {
+    "dashboard": "Portfel (Dashboard)",
+    "market": "Rynek i Wykresy",
+    "orders": "Zlecenia i Historia",
+    "settings": "Ustawienia"
+  },
+  "marketStatus": {
+    "exchange": "Giełda US (NYSE / NASDAQ)",
+    "OPEN": "Sesja otwarta (Regular Hours)",
+    "PRE_MARKET": "Pre-market (Sesja przedrynkowa)",
+    "AFTER_HOURS": "After-hours (Sesja porynkowa)",
+    "CLOSED": "Rynek zamknięty (Market Closed)",
+    "nextOpen": "Otwarcie za",
+    "nextClose": "Zamknięcie za",
+    "apiConnected": "API połączone",
+    "apiOffline": "API offline - uruchom @invest/api"
+  },
+  "dashboard": {
+    "title": "Przegląd portfela",
+    "subtitle": "Lokalna baza SQLite połączona. Wybierz portfel lub przejdź do rynku US.",
+    "portfoliosTitle": "Twoje portfele",
+    "cashBalance": "Wolna gotówka (Cash Balance)",
+    "initialCash": "Kapitał początkowy",
+    "baseCurrency": "Waluta bazowa",
+    "comingNext": "W kolejnym commicie dodamy tutaj tworzenie portfeli wielowalutowych, otwarte pozycje i rozbicie wyniku na akcje + FX."
+  },
+  "placeholder": {
+    "marketTitle": "Rynek US i Wykresy",
+    "marketDesc": "Wyszukiwarka spółek/ETF-ów, watchlista, interaktywny wykres świecowy TradingView oraz formularz zlecenia (Order Ticket) pojawią się w Commicie #9.",
+    "ordersTitle": "Aktywne zlecenia i Historia transakcji",
+    "ordersDesc": "Lista zleceń oczekujących (PENDING / OPEN), anulowanie oraz historia zrealizowanych transakcji z audytem świeżości notowań.",
+    "settingsTitle": "Ustawienia realizmu i języka",
+    "settingsDesc": "Konfiguracja godzin giełdy, prowizji, spreadu FX, akcji ułamkowych oraz trybu Beginner / Pro."
+  },
+  "errors": {
+    "ERR_VALIDATION": "Nieprawidłowe dane formularza.",
+    "ERR_INSUFFICIENT_FUNDS": "Niewystarczające środki w portfelu.",
+    "ERR_INSUFFICIENT_SHARES": "Niewystarczająca liczba akcji do sprzedaży.",
+    "ERR_MARKET_CLOSED": "Rynek US jest obecnie zamknięty - zlecenie oczekuje na otwarcie sesji.",
+    "ERR_STALE_QUOTE": "Notowanie jest nieaktualne - zlecenie wstrzymane przez Anti-Stale-Price Guard.",
+    "ERR_QUOTE_BEFORE_SESSION_OPEN": "Oczekiwanie na pierwsze świeże notowanie z bieżącej sesji giełdowej.",
+    "ERR_FRACTIONAL_SHARES_DISABLED": "Akcje ułamkowe są wyłączone w ustawieniach.",
+    "ERR_ORDER_NOT_CANCELLABLE": "Tego zlecenia nie można już anulować.",
+    "ERR_PORTFOLIO_NOT_FOUND": "Nie znaleziono portfela.",
+    "ERR_SYMBOL_NOT_FOUND": "Nie znaleziono podanego symbolu.",
+    "ERR_FX_RATE_UNAVAILABLE": "Nie udało się pobrać kursu walutowego (FX).",
+    "ERR_INTERNAL_ERROR": "Wystąpił wewnętrzny błąd serwera."
+  }
+}
