@@ -110,12 +110,43 @@
     "fxSpreadLabel": "Spread przewalutowania FX (%)",
     "fxSpreadDesc": "Np. 0.5% przy wymianie PLN <-> USD podczas zakupu/sprzedaży akcji US (0% = kurs średni)."
   },
-  "placeholder": {
-    "marketTitle": "Rynek US i Wykresy",
-    "marketDesc": "Wyszukiwarka spółek/ETF-ów, watchlista, interaktywny wykres świecowy TradingView oraz formularz zlecenia (Order Ticket) pojawią się w Commicie #9."
+  "market": {
+    "searchPlaceholder": "Szukaj spółki lub ETF US (np. AAPL, NVDA, SPY)...",
+    "toggleWatchlist": "Dodaj / usuń z obserwowanych (Watchlist)",
+    "loadingQuote": "Pobieranie notowania...",
+    "candles": "Świece",
+    "line": "Linia",
+    "noChartData": "Brak danych wykresu dla wybranego interwału.",
+    "orderTicket": "Zlecenie (Order Ticket)",
+    "buy": "Kup (BUY)",
+    "sell": "Sprzedaj (SELL)",
+    "orderType": "Typ zlecenia",
+    "timeInForce": "Ważność (TIF)",
+    "quantity": "Ilość akcji",
+    "limitPrice": "Cena limitu (Limit Price)",
+    "stopPrice": "Cena aktywacji (Stop Price)",
+    "estSubtotal": "Wartość w USD",
+    "fxRateLabel": "Kurs FX (ze spreadem)",
+    "estFees": "Szacowane opłaty (FX + Prowizja)",
+    "estTotal": "Szacowana kwota",
+    "closedQueueHint": "Giełda US jest zamknięta - zlecenie trafi do kolejki (PENDING) i zrealizuje się dopiero po pierwszym świeżym ticku na otwarciu sesji.",
+    "submitting": "Wysyłanie...",
+    "submitBuy": "Złóż zlecenie KUPNA {{symbol}}",
+    "submitSell": "Złóż zlecenie SPRZEDAŻY {{symbol}}",
+    "orderFilledMsg": "Zrealizowano {{side}} {{qty}} {{symbol}} po ${{price}}!",
+    "orderQueuedMsg": "Zlecenie dodane do kolejki (status: {{status}}).",
+    "hints": {
+      "MARKET": "Zlecenie rynkowe (Market Order) - realizuje się natychmiast po aktualnej cenie giełdowej w godzinach sesji.",
+      "LIMIT": "Zlecenie z limitem (Limit Order) - zrealizuje się tylko po cenie równej lub lepszej niż podany limit.",
+      "STOP": "Zlecenie obronne (Stop-Loss / Stop) - aktywuje się po przebiciu wskazanej ceny aktywacji.",
+      "STOP_LIMIT": "Stop-Limit - po osiągnięciu ceny Stop aktywuje zlecenie z limitem ceny (Limit Price)."
+    }
   },
   "errors": {
     "ERR_VALIDATION": "Nieprawidłowe dane formularza.",
+    "ERR_INVALID_ORDER_QUANTITY": "Podaj dodatnią liczbę akcji.",
+    "ERR_INVALID_LIMIT_PRICE": "Podaj poprawną cenę limitu.",
+    "ERR_INVALID_STOP_PRICE": "Podaj poprawną cenę aktywacji (Stop).",
     "ERR_INSUFFICIENT_FUNDS": "Niewystarczające środki w portfelu.",
     "ERR_INSUFFICIENT_SHARES": "Niewystarczająca liczba akcji do sprzedaży.",
     "ERR_MARKET_CLOSED": "Rynek US jest obecnie zamknięty - zlecenie oczekuje na otwarcie sesji.",

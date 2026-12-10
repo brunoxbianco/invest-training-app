@@ -14,6 +14,7 @@ import {
 import type { MarketStatus, Portfolio, UserSettings } from '@invest/shared';
 import { apiClient } from './api/client';
 import { DashboardPage } from './pages/DashboardPage';
+import { MarketPage } from './pages/MarketPage';
 import { OrdersPage } from './pages/OrdersPage';
 import { SettingsPage } from './pages/SettingsPage';
 
@@ -37,6 +38,7 @@ export function App() {
   const [settings, setSettings] = useState<UserSettings | null>(null);
   const [portfolios, setPortfolios] = useState<Portfolio[]>([]);
   const [selectedPortfolioId, setSelectedPortfolioId] = useState<string>('');
+  const [selectedSymbol, setSelectedSymbol] = useState<string>('AAPL');
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   const refreshPortfolios = useCallback(async (preferredId?: string) => {
@@ -209,15 +211,21 @@ export function App() {
               selectedPortfolioId={selectedPortfolioId}
               onSelectPortfolio={setSelectedPortfolioId}
               onPortfoliosChanged={refreshPortfolios}
-              onNavigateToMarket={() => setActiveTab('market')}
+              onNavigateToMarket={(sym) => {
+                if (sym) setSelectedSymbol(sym);
+                setActiveTab('market');
+              }}
             />
           )}
 
           {activeTab === 'market' && (
-            <div className="mx-auto max-w-3xl rounded-xl border border-slate-800 bg-slate-900/50 p-6">
-              <h2 className="text-xl font-semibold">{t('placeholder.marketTitle')}</h2>
-              <p className="mt-2 text-sm text-slate-400">{t('placeholder.marketDesc')}</p>
-            </div>
+            <MarketPage
+              initialSymbol={selectedSymbol}
+              portfolio={activePortfolio}
+              settings={settings}
+              marketStatus={marketStatus}
+              onPortfolioActivity={() => refreshPortfolios(selectedPortfolioId)}
+            />
           )}
 
           {activeTab === 'orders' && <OrdersPage portfolio={activePortfolio} />}

@@ -110,12 +110,43 @@
     "fxSpreadLabel": "FX Conversion Spread (%)",
     "fxSpreadDesc": "e.g. 0.5% spread when converting PLN <-> USD during US stock trades (0% = mid rate)."
   },
-  "placeholder": {
-    "marketTitle": "US Market & Charts",
-    "marketDesc": "Symbol search, watchlist, interactive TradingView candlestick chart, and Order Ticket will arrive in Commit #9."
+  "market": {
+    "searchPlaceholder": "Search US stocks or ETFs (e.g. AAPL, NVDA, SPY)...",
+    "toggleWatchlist": "Pin / unpin from Watchlist",
+    "loadingQuote": "Loading quote...",
+    "candles": "Candles",
+    "line": "Line",
+    "noChartData": "No chart data available for this timeframe.",
+    "orderTicket": "Order Ticket",
+    "buy": "Buy",
+    "sell": "Sell",
+    "orderType": "Order Type",
+    "timeInForce": "Time in Force",
+    "quantity": "Quantity (Shares)",
+    "limitPrice": "Limit Price",
+    "stopPrice": "Stop Price",
+    "estSubtotal": "USD Subtotal",
+    "fxRateLabel": "FX Rate (incl. spread)",
+    "estFees": "Est. Fees (FX + Comm.)",
+    "estTotal": "Estimated Total",
+    "closedQueueHint": "US market is closed - order will queue as PENDING and only execute after the first fresh print of the next open session.",
+    "submitting": "Submitting...",
+    "submitBuy": "Place BUY Order for {{symbol}}",
+    "submitSell": "Place SELL Order for {{symbol}}",
+    "orderFilledMsg": "Filled {{side}} {{qty}} {{symbol}} at ${{price}}!",
+    "orderQueuedMsg": "Order queued (status: {{status}}).",
+    "hints": {
+      "MARKET": "Market Order - executes immediately at the best available live market price during trading hours.",
+      "LIMIT": "Limit Order - executes only at your specified limit price or better.",
+      "STOP": "Stop Order (Stop-Loss) - triggers once the market crosses your stop price.",
+      "STOP_LIMIT": "Stop-Limit - activates a limit order once the stop price is reached."
+    }
   },
   "errors": {
     "ERR_VALIDATION": "Invalid input data.",
+    "ERR_INVALID_ORDER_QUANTITY": "Enter a positive share quantity.",
+    "ERR_INVALID_LIMIT_PRICE": "Enter a valid limit price.",
+    "ERR_INVALID_STOP_PRICE": "Enter a valid stop price.",
     "ERR_INSUFFICIENT_FUNDS": "Insufficient cash balance in portfolio.",
     "ERR_INSUFFICIENT_SHARES": "Insufficient shares available to sell.",
     "ERR_MARKET_CLOSED": "US market is currently closed - order queued until session open.",
