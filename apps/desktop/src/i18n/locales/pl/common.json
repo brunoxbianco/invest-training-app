@@ -7,7 +7,9 @@
     "dashboard": "Portfel (Dashboard)",
     "market": "Rynek i Wykresy",
     "orders": "Zlecenia i Historia",
-    "settings": "Ustawienia"
+    "settings": "Ustawienia",
+    "collapseSidebar": "Zwiń pasek boczny",
+    "expandSidebar": "Rozwiń pasek boczny"
   },
   "marketStatus": {
     "exchange": "Giełda US (NYSE / NASDAQ)",
@@ -112,7 +114,11 @@
   },
   "market": {
     "searchPlaceholder": "Szukaj spółki lub ETF US (np. AAPL, NVDA, SPY)...",
+    "searchShort": "Szukaj symbolu (AAPL, SPY)...",
     "toggleWatchlist": "Dodaj / usuń z obserwowanych (Watchlist)",
+    "watchlistTab": "Watchlista",
+    "quickWatchlist": "Obserwowane i popularne",
+    "resetZoom": "Dopasuj widok wykresu (Reset Zoom)",
     "loadingQuote": "Pobieranie notowania...",
     "candles": "Świece",
     "line": "Linia",

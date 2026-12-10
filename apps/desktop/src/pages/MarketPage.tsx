@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { RefreshCw, Search, Star } from 'lucide-react';
+import { Maximize2, RefreshCw, Search, Star } from 'lucide-react';
 import type {
   Candle,
   CandleInterval,
@@ -63,6 +63,8 @@ export function MarketPage({
   const [positions, setPositions] = useState<EnrichedPosition[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [loadingQuote, setLoadingQuote] = useState(false);
+  const [resetZoomSignal, setResetZoomSignal] = useState(0);
+  const [rightPanelTab, setRightPanelTab] = useState<'order' | 'watchlist'>('order');
 
   useEffect(() => {
     if (initialSymbol) {
@@ -146,217 +148,310 @@ export function MarketPage({
 
   const isWatchlisted = watchlist.some((w) => w.symbol === symbol);
 
-  async function toggleWatchlist() {
-    if (isWatchlisted) {
-      await apiClient.removeWatchlist(symbol);
+  async function toggleWatchlist(targetSymbol = symbol) {
+    const pinned = watchlist.some((w) => w.symbol === targetSymbol);
+    if (pinned) {
+      await apiClient.removeWatchlist(targetSymbol);
     } else {
-      await apiClient.addWatchlist(symbol);
+      await apiClient.addWatchlist(targetSymbol);
     }
     await loadWatchlist();
   }
 
   const ownedShares = positions.find((p) => p.symbol === symbol)?.quantity ?? 0;
-  const activeOrdersForSymbol = orders.filter(
-    (o) => o.symbol === symbol && (o.status === 'PENDING' || o.status === 'OPEN'),
+
+  const activeOrdersForSymbol = useMemo(
+    () =>
+      orders.filter(
+        (o) => o.symbol === symbol && (o.status === 'PENDING' || o.status === 'OPEN'),
+      ),
+    [orders, symbol],
+  );
+
+  const quickSymbols = useMemo(
+    () => Array.from(new Set([...watchlist.map((w) => w.symbol), ...POPULAR_SYMBOLS])),
+    [watchlist],
   );
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5">
-      {/* Search & Quick Tickers Bar */}
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="relative w-full max-w-sm">
-          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={t('market.searchPlaceholder')}
-            className="w-full rounded-lg border border-slate-700 bg-slate-900 py-2 pl-9 pr-3 text-sm text-slate-100 placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none"
-          />
-
-          {searchResults.length > 0 && (
-            <div className="absolute left-0 right-0 top-11 z-40 max-h-64 overflow-y-auto rounded-lg border border-slate-700 bg-slate-900 shadow-2xl">
-              {searchResults.map((item) => (
-                <button
-                  key={item.symbol}
-                  type="button"
-                  onClick={() => {
-                    setSymbol(item.symbol);
-                    setSearchQuery('');
-                    setSearchResults([]);
-                  }}
-                  className="flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-slate-800"
-                >
-                  <div>
-                    <span className="font-semibold text-slate-100">{item.symbol}</span>
-                    <span className="ml-2 text-xs text-slate-400">{item.name}</span>
-                  </div>
-                  <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-400">
-                    {item.assetType}
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Popular & Watchlist Pills */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          {Array.from(new Set([...watchlist.map((w) => w.symbol), ...POPULAR_SYMBOLS])).map(
-            (sym) => {
-              const pinned = watchlist.some((w) => w.symbol === sym);
-              return (
-                <button
-                  key={sym}
-                  type="button"
-                  onClick={() => setSymbol(sym)}
-                  className={`flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium transition ${
-                    sym === symbol
-                      ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-300'
-                      : 'border-slate-800 bg-slate-900/70 text-slate-300 hover:border-slate-700'
-                  }`}
-                >
-                  {pinned && <Star className="h-3 w-3 fill-amber-400 text-amber-400" />}
-                  <span>{sym}</span>
-                </button>
-              );
-            },
-          )}
-        </div>
-      </div>
-
-      {/* Main Split: Chart (Left) + OrderTicket (Right) */}
-      <div className="grid gap-5 lg:grid-cols-3">
-        <div className="space-y-4 rounded-xl border border-slate-800 bg-slate-900/60 p-5 lg:col-span-2">
-          {/* Instrument Header */}
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-2.5">
-                <h2 className="text-2xl font-bold tracking-tight text-slate-50">{symbol}</h2>
-                <button
-                  type="button"
-                  onClick={() => void toggleWatchlist()}
-                  className="rounded-lg border border-slate-800 p-1.5 text-slate-400 hover:bg-slate-800 hover:text-amber-400"
-                  title={t('market.toggleWatchlist')}
-                >
-                  <Star
-                    className={`h-4 w-4 ${isWatchlisted ? 'fill-amber-400 text-amber-400' : ''}`}
-                  />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void loadMarketData()}
-                  className="rounded-lg border border-slate-800 p-1.5 text-slate-400 hover:bg-slate-800"
-                  title={t('dashboard.refresh')}
-                >
-                  <RefreshCw className={`h-4 w-4 ${loadingQuote ? 'animate-spin' : ''}`} />
-                </button>
-              </div>
-
-              {quote ? (
-                <div className="mt-2 flex flex-wrap items-baseline gap-3">
-                  <span className="text-3xl font-bold tabular-nums text-slate-50">
-                    ${quote.price.toFixed(2)}
-                  </span>
-                  <span
-                    className={`text-sm font-semibold tabular-nums ${
-                      quote.change >= 0 ? 'text-emerald-400' : 'text-rose-400'
-                    }`}
-                  >
-                    {quote.change >= 0 ? '+' : ''}
-                    {quote.change.toFixed(2)} ({formatPercent(quote.changePercent)})
-                  </span>
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                      quote.isLive
-                        ? 'bg-emerald-500/15 text-emerald-400'
-                        : 'bg-amber-500/15 text-amber-300'
-                    }`}
-                  >
-                    {quote.isLive ? 'LIVE' : quote.source.toUpperCase()} -{' '}
-                    {formatDateTime(quote.quoteTimestamp, i18n.language)}
-                  </span>
-                </div>
-              ) : (
-                <div className="mt-2 text-sm text-slate-400">{t('market.loadingQuote')}</div>
-              )}
-            </div>
-
-            {/* Chart Mode + Timeframe Switcher */}
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="flex rounded-lg border border-slate-800 bg-slate-950 p-0.5 text-xs">
-                <button
-                  type="button"
-                  onClick={() => setChartMode('candles')}
-                  className={`rounded px-2.5 py-1 font-medium ${
-                    chartMode === 'candles'
-                      ? 'bg-slate-800 text-slate-100'
-                      : 'text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  {t('market.candles')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setChartMode('area')}
-                  className={`rounded px-2.5 py-1 font-medium ${
-                    chartMode === 'area'
-                      ? 'bg-slate-800 text-slate-100'
-                      : 'text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  {t('market.line')}
-                </button>
-              </div>
-
-              <div className="flex rounded-lg border border-slate-800 bg-slate-950 p-0.5 text-xs">
-                {TIMEFRAMES.map((tf) => (
+    <div className="flex h-full w-full flex-col overflow-hidden bg-[#0b0f17]">
+      {/* TradingView-style Compact Top Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/90 bg-[#111622] px-4 py-2">
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Compact Symbol Search */}
+          <div className="relative w-52">
+            <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={t('market.searchShort')}
+              className="w-full rounded-md border border-slate-700/80 bg-[#0b0f17] py-1.5 pl-8 pr-2.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none"
+            />
+            {searchResults.length > 0 && (
+              <div className="absolute left-0 top-9 z-50 max-h-72 w-80 overflow-y-auto rounded-lg border border-slate-700 bg-[#131926] shadow-2xl">
+                {searchResults.map((item) => (
                   <button
-                    key={tf.id}
+                    key={item.symbol}
                     type="button"
-                    onClick={() => setTimeframe(tf)}
-                    className={`rounded px-2 py-1 font-medium ${
-                      timeframe.id === tf.id
-                        ? 'bg-emerald-600 text-white'
-                        : 'text-slate-400 hover:text-slate-200'
-                    }`}
+                    onClick={() => {
+                      setSymbol(item.symbol);
+                      setSearchQuery('');
+                      setSearchResults([]);
+                    }}
+                    className="flex w-full items-center justify-between px-3 py-2 text-left text-xs hover:bg-slate-800"
                   >
-                    {tf.label}
+                    <div className="truncate pr-2">
+                      <span className="font-semibold text-slate-100">{item.symbol}</span>
+                      <span className="ml-2 text-slate-400">{item.name}</span>
+                    </div>
+                    <span className="shrink-0 rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-400">
+                      {item.assetType}
+                    </span>
                   </button>
                 ))}
               </div>
-            </div>
+            )}
           </div>
 
-          {/* TradingView Lightweight Chart */}
+          <div className="h-5 w-px bg-slate-800" />
+
+          {/* Active Symbol & Live Price */}
+          <div className="flex items-center gap-2.5">
+            <span className="text-base font-bold tracking-tight text-slate-50">{symbol}</span>
+            <button
+              type="button"
+              onClick={() => void toggleWatchlist(symbol)}
+              className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-amber-400"
+              title={t('market.toggleWatchlist')}
+            >
+              <Star
+                className={`h-3.5 w-3.5 ${isWatchlisted ? 'fill-amber-400 text-amber-400' : ''}`}
+              />
+            </button>
+
+            {quote ? (
+              <div className="flex items-baseline gap-2">
+                <span className="text-base font-bold tabular-nums text-slate-50">
+                  ${quote.price.toFixed(2)}
+                </span>
+                <span
+                  className={`text-xs font-semibold tabular-nums ${
+                    quote.change >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                  }`}
+                >
+                  {quote.change >= 0 ? '+' : ''}
+                  {quote.change.toFixed(2)} ({formatPercent(quote.changePercent)})
+                </span>
+                <span
+                  className={`hidden rounded px-1.5 py-0.5 text-[10px] font-medium xl:inline-block ${
+                    quote.isLive
+                      ? 'bg-emerald-500/15 text-emerald-400'
+                      : 'bg-amber-500/15 text-amber-300'
+                  }`}
+                >
+                  {quote.isLive ? 'LIVE' : quote.source.toUpperCase()} -{' '}
+                  {formatDateTime(quote.quoteTimestamp, i18n.language)}
+                </span>
+              </div>
+            ) : (
+              <span className="text-xs text-slate-400">{t('market.loadingQuote')}</span>
+            )}
+          </div>
+        </div>
+
+        {/* Right Toolbar Controls: Timeframes, Chart Mode, Reset Zoom, Refresh */}
+        <div className="flex items-center gap-2">
+          <div className="flex rounded-md border border-slate-800 bg-[#0b0f17] p-0.5 text-xs">
+            {TIMEFRAMES.map((tf) => (
+              <button
+                key={tf.id}
+                type="button"
+                onClick={() => setTimeframe(tf)}
+                className={`rounded px-2 py-1 font-medium transition ${
+                  timeframe.id === tf.id
+                    ? 'bg-emerald-600 text-white'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {tf.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex rounded-md border border-slate-800 bg-[#0b0f17] p-0.5 text-xs">
+            <button
+              type="button"
+              onClick={() => setChartMode('candles')}
+              className={`rounded px-2.5 py-1 font-medium ${
+                chartMode === 'candles'
+                  ? 'bg-slate-800 text-slate-100'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              {t('market.candles')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setChartMode('area')}
+              className={`rounded px-2.5 py-1 font-medium ${
+                chartMode === 'area'
+                  ? 'bg-slate-800 text-slate-100'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              {t('market.line')}
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setResetZoomSignal((n) => n + 1)}
+            className="rounded-md border border-slate-800 bg-[#0b0f17] p-1.5 text-slate-400 hover:bg-slate-800 hover:text-slate-200"
+            title={t('market.resetZoom')}
+          >
+            <Maximize2 className="h-3.5 w-3.5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void loadMarketData()}
+            className="rounded-md border border-slate-800 bg-[#0b0f17] p-1.5 text-slate-400 hover:bg-slate-800 hover:text-slate-200"
+            title={t('dashboard.refresh')}
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loadingQuote ? 'animate-spin' : ''}`} />
+          </button>
+        </div>
+      </div>
+
+      {/* Full-height Workspace: Massive Center Chart + Right Dock */}
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        {/* Main Full-Bleed Chart Canvas */}
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-[#0d1117]">
           {candles.length > 0 ? (
             <PriceChart
+              chartKey={`${symbol}:${timeframe.id}`}
               candles={candles}
+              liveQuote={quote}
               mode={chartMode}
               activeOrders={activeOrdersForSymbol}
+              resetZoomSignal={resetZoomSignal}
             />
           ) : (
-            <div className="flex h-[380px] items-center justify-center rounded-lg border border-slate-800 bg-slate-950/60 text-sm text-slate-400">
+            <div className="flex h-full w-full items-center justify-center text-sm text-slate-400">
               {t('market.noChartData')}
             </div>
           )}
         </div>
 
-        {/* Order Ticket */}
-        <div>
-          <OrderTicket
-            symbol={symbol}
-            quote={quote}
-            fxRate={fxRate}
-            portfolio={portfolio}
-            ownedShares={ownedShares}
-            settings={settings}
-            marketStatus={marketStatus}
-            onOrderSubmitted={async () => {
-              await Promise.all([loadPortfolioContext(), onPortfolioActivity()]);
-            }}
-          />
-        </div>
+        {/* Right Dock (Order Ticket + Watchlist) */}
+        <aside className="flex w-80 shrink-0 flex-col border-l border-slate-800/90 bg-[#111622] xl:w-[340px]">
+          {/* Dock Tabs */}
+          <div className="grid grid-cols-2 border-b border-slate-800/90 text-xs font-medium">
+            <button
+              type="button"
+              onClick={() => setRightPanelTab('order')}
+              className={`py-2.5 text-center transition ${
+                rightPanelTab === 'order'
+                  ? 'border-b-2 border-emerald-500 text-emerald-400'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              {t('market.orderTicket')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setRightPanelTab('watchlist')}
+              className={`py-2.5 text-center transition ${
+                rightPanelTab === 'watchlist'
+                  ? 'border-b-2 border-emerald-500 text-emerald-400'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              {t('market.watchlistTab')} ({watchlist.length})
+            </button>
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-3.5">
+            {rightPanelTab === 'order' ? (
+              <OrderTicket
+                symbol={symbol}
+                quote={quote}
+                fxRate={fxRate}
+                portfolio={portfolio}
+                ownedShares={ownedShares}
+                settings={settings}
+                marketStatus={marketStatus}
+                onOrderSubmitted={async () => {
+                  await Promise.all([loadPortfolioContext(), onPortfolioActivity()]);
+                }}
+              />
+            ) : (
+              <div className="space-y-1">
+                {quickSymbols.map((sym) => {
+                  const pinned = watchlist.some((w) => w.symbol === sym);
+                  const isActive = sym === symbol;
+                  return (
+                    <div
+                      key={sym}
+                      className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm transition ${
+                        isActive
+                          ? 'bg-emerald-500/15 text-emerald-300'
+                          : 'text-slate-300 hover:bg-slate-800/60'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setSymbol(sym)}
+                        className="flex-1 text-left font-semibold"
+                      >
+                        {sym}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void toggleWatchlist(sym)}
+                        className="p-1 text-slate-400 hover:text-amber-400"
+                      >
+                        <Star
+                          className={`h-3.5 w-3.5 ${pinned ? 'fill-amber-400 text-amber-400' : ''}`}
+                        />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Quick Symbol Strip at Bottom of Right Dock when on Order tab */}
+          {rightPanelTab === 'order' && (
+            <div className="border-t border-slate-800/90 p-3">
+              <div className="mb-2 text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                {t('market.quickWatchlist')}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {quickSymbols.slice(0, 10).map((sym) => {
+                  const pinned = watchlist.some((w) => w.symbol === sym);
+                  return (
+                    <button
+                      key={sym}
+                      type="button"
+                      onClick={() => setSymbol(sym)}
+                      className={`flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-medium transition ${
+                        sym === symbol
+                          ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-300'
+                          : 'border-slate-800 bg-[#0b0f17] text-slate-300 hover:border-slate-700'
+                      }`}
+                    >
+                      {pinned && <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />}
+                      <span>{sym}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </aside>
       </div>
     </div>
   );

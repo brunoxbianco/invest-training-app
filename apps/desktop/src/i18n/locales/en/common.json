@@ -7,7 +7,9 @@
     "dashboard": "Dashboard",
     "market": "Market & Charts",
     "orders": "Orders & History",
-    "settings": "Settings"
+    "settings": "Settings",
+    "collapseSidebar": "Collapse sidebar",
+    "expandSidebar": "Expand sidebar"
   },
   "marketStatus": {
     "exchange": "US Market (NYSE / NASDAQ)",
@@ -112,7 +114,11 @@
   },
   "market": {
     "searchPlaceholder": "Search US stocks or ETFs (e.g. AAPL, NVDA, SPY)...",
+    "searchShort": "Search symbol (AAPL, SPY)...",
     "toggleWatchlist": "Pin / unpin from Watchlist",
+    "watchlistTab": "Watchlist",
+    "quickWatchlist": "Watchlist & Popular",
+    "resetZoom": "Reset chart zoom (Fit Content)",
     "loadingQuote": "Loading quote...",
     "candles": "Candles",
     "line": "Line",

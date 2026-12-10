@@ -7,6 +7,8 @@ import {
   Clock,
   Globe,
   ListOrdered,
+  PanelLeftClose,
+  PanelLeftOpen,
   Settings,
   Wifi,
   WifiOff,
@@ -39,6 +41,7 @@ export function App() {
   const [portfolios, setPortfolios] = useState<Portfolio[]>([]);
   const [selectedPortfolioId, setSelectedPortfolioId] = useState<string>('');
   const [selectedSymbol, setSelectedSymbol] = useState<string>('AAPL');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   const refreshPortfolios = useCallback(async (preferredId?: string) => {
@@ -118,19 +121,49 @@ export function App() {
 
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-slate-950 text-slate-100">
-      {/* Sidebar */}
-      <aside className="flex w-64 flex-col border-r border-slate-800/80 bg-slate-900/60">
-        <div className="flex items-center gap-3 border-b border-slate-800/80 px-5 py-4">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400">
-            <Activity className="h-5 w-5" />
+      {/* Sidebar (collapsible TradingView-style rail) */}
+      <aside
+        className={`flex shrink-0 flex-col border-r border-slate-800/80 bg-[#0f1420] transition-all duration-150 ${
+          sidebarCollapsed ? 'w-16' : 'w-60'
+        }`}
+      >
+        <div className="flex items-center justify-between border-b border-slate-800/80 px-3.5 py-3.5">
+          <div className="flex items-center gap-2.5 overflow-hidden">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400">
+              <Activity className="h-4 w-4" />
+            </div>
+            {!sidebarCollapsed && (
+              <div className="truncate">
+                <h1 className="text-sm font-semibold tracking-tight text-slate-100">
+                  {t('app.name')}
+                </h1>
+                <p className="text-[11px] text-slate-400">{t('app.subtitle')}</p>
+              </div>
+            )}
           </div>
-          <div>
-            <h1 className="text-sm font-semibold tracking-tight text-slate-100">{t('app.name')}</h1>
-            <p className="text-xs text-slate-400">{t('app.subtitle')}</p>
-          </div>
+          {!sidebarCollapsed && (
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed(true)}
+              className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-200"
+              title={t('nav.collapseSidebar')}
+            >
+              <PanelLeftClose className="h-4 w-4" />
+            </button>
+          )}
         </div>
 
-        <nav className="flex-1 space-y-1 p-3">
+        <nav className="flex-1 space-y-1 p-2.5">
+          {sidebarCollapsed && (
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed(false)}
+              className="mb-2 flex w-full items-center justify-center rounded-lg py-2 text-slate-400 hover:bg-slate-800/70 hover:text-slate-200"
+              title={t('nav.expandSidebar')}
+            >
+              <PanelLeftOpen className="h-4 w-4" />
+            </button>
+          )}
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
@@ -139,30 +172,42 @@ export function App() {
                 key={item.id}
                 type="button"
                 onClick={() => setActiveTab(item.id)}
-                className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition ${
+                title={sidebarCollapsed ? item.label : undefined}
+                className={`flex w-full items-center rounded-lg py-2.5 text-sm font-medium transition ${
+                  sidebarCollapsed ? 'justify-center px-2' : 'gap-3 px-3 text-left'
+                } ${
                   isActive
                     ? 'bg-emerald-500/15 text-emerald-300'
                     : 'text-slate-400 hover:bg-slate-800/70 hover:text-slate-200'
                 }`}
               >
                 <Icon className="h-4 w-4 shrink-0" />
-                <span>{item.label}</span>
+                {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
               </button>
             );
           })}
         </nav>
 
-        <div className="border-t border-slate-800/80 p-4">
-          <div className="flex items-center gap-2 text-xs">
+        <div className="border-t border-slate-800/80 p-3.5">
+          <div
+            className={`flex items-center text-xs ${
+              sidebarCollapsed ? 'justify-center' : 'gap-2'
+            }`}
+            title={apiOnline ? t('marketStatus.apiConnected') : t('marketStatus.apiOffline')}
+          >
             {apiOnline ? (
               <>
-                <Wifi className="h-3.5 w-3.5 text-emerald-400" />
-                <span className="text-emerald-400">{t('marketStatus.apiConnected')}</span>
+                <Wifi className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                {!sidebarCollapsed && (
+                  <span className="truncate text-emerald-400">{t('marketStatus.apiConnected')}</span>
+                )}
               </>
             ) : (
               <>
-                <WifiOff className="h-3.5 w-3.5 text-rose-400" />
-                <span className="text-rose-400">{t('marketStatus.apiOffline')}</span>
+                <WifiOff className="h-3.5 w-3.5 shrink-0 text-rose-400" />
+                {!sidebarCollapsed && (
+                  <span className="truncate text-rose-400">{t('marketStatus.apiOffline')}</span>
+                )}
               </>
             )}
           </div>
@@ -204,7 +249,13 @@ export function App() {
         </header>
 
         {/* Content Area */}
-        <main className="flex-1 overflow-y-auto p-6">
+        <main
+          className={
+            activeTab === 'market'
+              ? 'flex min-h-0 flex-1 overflow-hidden'
+              : 'flex-1 overflow-y-auto p-6'
+          }
+        >
           {activeTab === 'dashboard' && (
             <DashboardPage
               portfolios={portfolios}
