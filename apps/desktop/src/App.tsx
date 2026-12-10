@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Activity,
@@ -11,8 +11,11 @@ import {
   Wifi,
   WifiOff,
 } from 'lucide-react';
-import type { MarketStatus, Portfolio } from '@invest/shared';
+import type { MarketStatus, Portfolio, UserSettings } from '@invest/shared';
 import { apiClient } from './api/client';
+import { DashboardPage } from './pages/DashboardPage';
+import { OrdersPage } from './pages/OrdersPage';
+import { SettingsPage } from './pages/SettingsPage';
 
 type NavTab = 'dashboard' | 'market' | 'orders' | 'settings';
 
@@ -31,25 +34,41 @@ export function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
   const [apiOnline, setApiOnline] = useState<boolean>(false);
   const [marketStatus, setMarketStatus] = useState<MarketStatus | null>(null);
+  const [settings, setSettings] = useState<UserSettings | null>(null);
   const [portfolios, setPortfolios] = useState<Portfolio[]>([]);
+  const [selectedPortfolioId, setSelectedPortfolioId] = useState<string>('');
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  const refreshPortfolios = useCallback(async (preferredId?: string) => {
+    const list = await apiClient.getPortfolios();
+    setPortfolios(list);
+    setSelectedPortfolioId((prev) => {
+      if (preferredId && list.some((p) => p.id === preferredId)) return preferredId;
+      if (prev && list.some((p) => p.id === prev)) return prev;
+      return list[0]?.id ?? '';
+    });
+  }, []);
 
   useEffect(() => {
     let active = true;
 
     async function loadInitialData() {
       try {
-        const [status, settings, list] = await Promise.all([
+        const [status, userSettings, list] = await Promise.all([
           apiClient.getMarketStatus(),
           apiClient.getSettings(),
           apiClient.getPortfolios(),
         ]);
         if (!active) return;
         setMarketStatus(status);
+        setSettings(userSettings);
         setPortfolios(list);
+        setSelectedPortfolioId((prev) =>
+          prev && list.some((p) => p.id === prev) ? prev : (list[0]?.id ?? ''),
+        );
         setApiOnline(true);
-        if (settings?.language && settings.language !== i18n.language) {
-          void i18n.changeLanguage(settings.language);
+        if (userSettings?.language && userSettings.language !== i18n.language) {
+          void i18n.changeLanguage(userSettings.language);
         }
       } catch {
         if (!active) return;
@@ -72,11 +91,14 @@ export function App() {
     const nextLang = i18n.language === 'pl' ? 'en' : 'pl';
     await i18n.changeLanguage(nextLang);
     try {
-      await apiClient.updateSettings({ language: nextLang });
+      const updated = await apiClient.updateSettings({ language: nextLang });
+      setSettings(updated);
     } catch {
       // Keep UI language switched even if API is currently offline
     }
   }
+
+  const activePortfolio = portfolios.find((p) => p.id === selectedPortfolioId) ?? portfolios[0];
 
   const navItems: Array<{ id: NavTab; label: string; icon: typeof Briefcase }> = [
     { id: 'dashboard', label: t('nav.dashboard'), icon: Briefcase },
@@ -182,47 +204,13 @@ export function App() {
         {/* Content Area */}
         <main className="flex-1 overflow-y-auto p-6">
           {activeTab === 'dashboard' && (
-            <div className="mx-auto max-w-5xl space-y-6">
-              <div>
-                <h2 className="text-2xl font-semibold tracking-tight">{t('dashboard.title')}</h2>
-                <p className="mt-1 text-sm text-slate-400">{t('dashboard.subtitle')}</p>
-              </div>
-
-              <div className="space-y-3">
-                <h3 className="text-sm font-medium uppercase tracking-wider text-slate-400">
-                  {t('dashboard.portfoliosTitle')}
-                </h3>
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {portfolios.map((p) => (
-                    <div
-                      key={p.id}
-                      className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 shadow-sm"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-semibold text-slate-100">{p.name}</span>
-                        <span className="rounded bg-slate-800 px-2 py-0.5 text-xs font-medium text-emerald-400">
-                          {p.baseCurrency}
-                        </span>
-                      </div>
-                      <div className="mt-4">
-                        <div className="text-xs text-slate-400">{t('dashboard.cashBalance')}</div>
-                        <div className="mt-1 text-2xl font-bold tabular-nums text-slate-50">
-                          {p.cashBalance.toLocaleString(i18n.language === 'pl' ? 'pl-PL' : 'en-US', {
-                            minimumFractionDigits: 2,
-                            maximumFractionDigits: 2,
-                          })}{' '}
-                          {p.baseCurrency}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-slate-800/80 bg-slate-900/40 p-4 text-sm text-slate-400">
-                {t('dashboard.comingNext')}
-              </div>
-            </div>
+            <DashboardPage
+              portfolios={portfolios}
+              selectedPortfolioId={selectedPortfolioId}
+              onSelectPortfolio={setSelectedPortfolioId}
+              onPortfoliosChanged={refreshPortfolios}
+              onNavigateToMarket={() => setActiveTab('market')}
+            />
           )}
 
           {activeTab === 'market' && (
@@ -232,18 +220,10 @@ export function App() {
             </div>
           )}
 
-          {activeTab === 'orders' && (
-            <div className="mx-auto max-w-3xl rounded-xl border border-slate-800 bg-slate-900/50 p-6">
-              <h2 className="text-xl font-semibold">{t('placeholder.ordersTitle')}</h2>
-              <p className="mt-2 text-sm text-slate-400">{t('placeholder.ordersDesc')}</p>
-            </div>
-          )}
+          {activeTab === 'orders' && <OrdersPage portfolio={activePortfolio} />}
 
           {activeTab === 'settings' && (
-            <div className="mx-auto max-w-3xl rounded-xl border border-slate-800 bg-slate-900/50 p-6">
-              <h2 className="text-xl font-semibold">{t('placeholder.settingsTitle')}</h2>
-              <p className="mt-2 text-sm text-slate-400">{t('placeholder.settingsDesc')}</p>
-            </div>
+            <SettingsPage settings={settings} onSettingsUpdated={setSettings} />
           )}
         </main>
       </div>
