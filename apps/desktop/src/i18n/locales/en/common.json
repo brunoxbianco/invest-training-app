@@ -116,7 +116,19 @@
     "searchPlaceholder": "Search US stocks or ETFs (e.g. AAPL, NVDA, SPY)...",
     "searchShort": "Search symbol (AAPL, SPY)...",
     "toggleWatchlist": "Pin / unpin from Watchlist",
+    "orderTab": "Order",
     "watchlistTab": "Watchlist",
+    "catalogTab": "Markets",
+    "emptyWatchlist": "Your watchlist is empty. Click the star icon next to any instrument to pin it here.",
+    "openCatalogBtn": "Browse US Markets",
+    "catalogFilterPlaceholder": "Filter catalog (e.g. ETF, Apple, NVDA)...",
+    "catalogCategories": {
+      "etfs": "Indices & ETFs (US)",
+      "tech": "Tech & AI",
+      "finance": "Financials",
+      "healthcare": "Healthcare",
+      "consumer": "Consumer & Industrials"
+    },
     "quickWatchlist": "Watchlist & Popular",
     "resetZoom": "Reset chart zoom (Fit Content)",
     "loadingQuote": "Loading quote...",
@@ -146,6 +158,10 @@
       "LIMIT": "Limit Order - executes only at your specified limit price or better.",
       "STOP": "Stop Order (Stop-Loss) - triggers once the market crosses your stop price.",
       "STOP_LIMIT": "Stop-Limit - activates a limit order once the stop price is reached."
+    },
+    "tifHints": {
+      "DAY": "Day Order - remains active only until the end of the current US trading session.",
+      "GTC": "Good-Til-Cancelled - stays active across sessions until filled or manually cancelled."
     }
   },
   "errors": {

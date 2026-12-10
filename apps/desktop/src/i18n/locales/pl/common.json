@@ -116,7 +116,19 @@
     "searchPlaceholder": "Szukaj spółki lub ETF US (np. AAPL, NVDA, SPY)...",
     "searchShort": "Szukaj symbolu (AAPL, SPY)...",
     "toggleWatchlist": "Dodaj / usuń z obserwowanych (Watchlist)",
+    "orderTab": "Zlecenie",
     "watchlistTab": "Watchlista",
+    "catalogTab": "Katalog",
+    "emptyWatchlist": "Nie obserwujesz jeszcze żadnych spółek. Kliknij gwiazdkę przy wybranym instrumencie.",
+    "openCatalogBtn": "Przeglądaj katalog US",
+    "catalogFilterPlaceholder": "Filtruj katalog (np. ETF, Apple, NVDA)...",
+    "catalogCategories": {
+      "etfs": "Indeksy i ETF-y (US)",
+      "tech": "Technologia i AI",
+      "finance": "Finanse",
+      "healthcare": "Zdrowie (Healthcare)",
+      "consumer": "Konsumpcja i Przemysł"
+    },
     "quickWatchlist": "Obserwowane i popularne",
     "resetZoom": "Dopasuj widok wykresu (Reset Zoom)",
     "loadingQuote": "Pobieranie notowania...",
@@ -146,6 +158,10 @@
       "LIMIT": "Zlecenie z limitem (Limit Order) - zrealizuje się tylko po cenie równej lub lepszej niż podany limit.",
       "STOP": "Zlecenie obronne (Stop-Loss / Stop) - aktywuje się po przebiciu wskazanej ceny aktywacji.",
       "STOP_LIMIT": "Stop-Limit - po osiągnięciu ceny Stop aktywuje zlecenie z limitem ceny (Limit Price)."
+    },
+    "tifHints": {
+      "DAY": "Zlecenie jednodniowe (Day Order) - ważne wyłącznie do zakończenia bieżącej sesji giełdowej US.",
+      "GTC": "Ważne do odwołania (Good-Til-Cancelled) - pozostaje aktywne przez kolejne sesje aż do realizacji lub ręcznego anulowania."
     }
   },
   "errors": {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, CheckCircle2, Info } from 'lucide-react';
+import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import {
   calculateOrderExecutionAmounts,
   type FxRate,
@@ -14,6 +14,7 @@ import {
 } from '@invest/shared';
 import { apiClient, ApiClientError } from '../api/client';
 import { formatCurrency } from '../utils/format';
+import { InfoTooltip } from './InfoTooltip';
 
 interface OrderTicketProps {
   symbol: string;
@@ -189,10 +190,17 @@ export function OrderTicket({
         </button>
       </div>
 
-      {/* Order Type */}
+      {/* Order Type & Time in Force with Hover Info Tooltips */}
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="block text-xs text-slate-400">{t('market.orderType')}</label>
+          <div className="flex items-center justify-between">
+            <label className="text-xs text-slate-400">{t('market.orderType')}</label>
+            <InfoTooltip
+              title={`${orderType}`}
+              content={t(`market.hints.${orderType}`)}
+              align="left"
+            />
+          </div>
           <select
             value={orderType}
             onChange={(e) => setOrderType(e.target.value as OrderType)}
@@ -206,7 +214,14 @@ export function OrderTicket({
         </div>
 
         <div>
-          <label className="block text-xs text-slate-400">{t('market.timeInForce')}</label>
+          <div className="flex items-center justify-between">
+            <label className="text-xs text-slate-400">{t('market.timeInForce')}</label>
+            <InfoTooltip
+              title={`${timeInForce}`}
+              content={t(`market.tifHints.${timeInForce}`)}
+              align="right"
+            />
+          </div>
           <select
             value={timeInForce}
             onChange={(e) => setTimeInForce(e.target.value as TimeInForce)}
@@ -246,7 +261,14 @@ export function OrderTicket({
       {/* Limit / Stop Prices */}
       {(orderType === 'LIMIT' || orderType === 'STOP_LIMIT') && (
         <div>
-          <label className="block text-xs text-slate-400">{t('market.limitPrice')} (USD)</label>
+          <div className="flex items-center justify-between">
+            <label className="text-xs text-slate-400">{t('market.limitPrice')} (USD)</label>
+            <InfoTooltip
+              title={t('market.limitPrice')}
+              content={t('market.hints.LIMIT')}
+              align="right"
+            />
+          </div>
           <input
             type="number"
             min="0.01"
@@ -261,7 +283,14 @@ export function OrderTicket({
 
       {(orderType === 'STOP' || orderType === 'STOP_LIMIT') && (
         <div>
-          <label className="block text-xs text-slate-400">{t('market.stopPrice')} (USD)</label>
+          <div className="flex items-center justify-between">
+            <label className="text-xs text-slate-400">{t('market.stopPrice')} (USD)</label>
+            <InfoTooltip
+              title={t('market.stopPrice')}
+              content={t('market.hints.STOP')}
+              align="right"
+            />
+          </div>
           <input
             type="number"
             min="0.01"
@@ -317,14 +346,6 @@ export function OrderTicket({
         <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-300">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{t('market.closedQueueHint')}</span>
-        </div>
-      )}
-
-      {/* Beginner Hint */}
-      {settings?.uiMode === 'beginner' && (
-        <div className="flex items-start gap-2 rounded-lg border border-slate-800 bg-slate-950/60 p-2.5 text-xs text-slate-400">
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
-          <span>{t(`market.hints.${orderType}`)}</span>
         </div>
       )}
 

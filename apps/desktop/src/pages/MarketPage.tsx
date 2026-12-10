@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Maximize2, RefreshCw, Search, Star } from 'lucide-react';
+import { ChevronDown, ChevronRight, Maximize2, RefreshCw, Search, Star } from 'lucide-react';
 import type {
   Candle,
   CandleInterval,
@@ -15,6 +15,7 @@ import type {
 import { apiClient, type EnrichedPosition, type WatchlistItem } from '../api/client';
 import { PriceChart, type ChartMode } from '../components/PriceChart';
 import { OrderTicket } from '../components/OrderTicket';
+import { US_MARKET_CATALOG } from '../data/us-catalog';
 import { formatDateTime, formatPercent } from '../utils/format';
 
 interface MarketPageProps {
@@ -64,7 +65,9 @@ export function MarketPage({
   const [orders, setOrders] = useState<Order[]>([]);
   const [loadingQuote, setLoadingQuote] = useState(false);
   const [resetZoomSignal, setResetZoomSignal] = useState(0);
-  const [rightPanelTab, setRightPanelTab] = useState<'order' | 'watchlist'>('order');
+  const [rightPanelTab, setRightPanelTab] = useState<'order' | 'watchlist' | 'catalog'>('order');
+  const [catalogFilter, setCatalogFilter] = useState('');
+  const [collapsedCategories, setCollapsedCategories] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     if (initialSymbol) {
@@ -172,6 +175,22 @@ export function MarketPage({
     () => Array.from(new Set([...watchlist.map((w) => w.symbol), ...POPULAR_SYMBOLS])),
     [watchlist],
   );
+
+  const filteredCatalog = useMemo(() => {
+    const q = catalogFilter.trim().toLowerCase();
+    if (!q) return US_MARKET_CATALOG;
+    return US_MARKET_CATALOG.map((cat) => ({
+      ...cat,
+      items: cat.items.filter(
+        (item) =>
+          item.symbol.toLowerCase().includes(q) || item.name.toLowerCase().includes(q),
+      ),
+    })).filter((cat) => cat.items.length > 0);
+  }, [catalogFilter]);
+
+  function toggleCategory(id: string) {
+    setCollapsedCategories((prev) => ({ ...prev, [id]: !prev[id] }));
+  }
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-[#0b0f17]">
@@ -344,10 +363,10 @@ export function MarketPage({
           )}
         </div>
 
-        {/* Right Dock (Order Ticket + Watchlist) */}
-        <aside className="flex w-80 shrink-0 flex-col border-l border-slate-800/90 bg-[#111622] xl:w-[340px]">
-          {/* Dock Tabs */}
-          <div className="grid grid-cols-2 border-b border-slate-800/90 text-xs font-medium">
+        {/* Right Dock (Order Ticket + Watchlist + Categorized US Catalog) */}
+        <aside className="flex w-80 shrink-0 flex-col border-l border-slate-800/90 bg-[#111622] xl:w-[350px]">
+          {/* Dock Tabs (3 tabs: Order / Watchlist / Catalog) */}
+          <div className="grid grid-cols-3 border-b border-slate-800/90 text-xs font-medium">
             <button
               type="button"
               onClick={() => setRightPanelTab('order')}
@@ -357,7 +376,7 @@ export function MarketPage({
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
-              {t('market.orderTicket')}
+              {t('market.orderTab')}
             </button>
             <button
               type="button"
@@ -370,10 +389,21 @@ export function MarketPage({
             >
               {t('market.watchlistTab')} ({watchlist.length})
             </button>
+            <button
+              type="button"
+              onClick={() => setRightPanelTab('catalog')}
+              className={`py-2.5 text-center transition ${
+                rightPanelTab === 'catalog'
+                  ? 'border-b-2 border-emerald-500 text-emerald-400'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              {t('market.catalogTab')}
+            </button>
           </div>
 
           <div className="flex-1 overflow-y-auto p-3.5">
-            {rightPanelTab === 'order' ? (
+            {rightPanelTab === 'order' && (
               <OrderTicket
                 symbol={symbol}
                 quote={quote}
@@ -386,39 +416,144 @@ export function MarketPage({
                   await Promise.all([loadPortfolioContext(), onPortfolioActivity()]);
                 }}
               />
-            ) : (
+            )}
+
+            {rightPanelTab === 'watchlist' && (
               <div className="space-y-1">
-                {quickSymbols.map((sym) => {
-                  const pinned = watchlist.some((w) => w.symbol === sym);
-                  const isActive = sym === symbol;
-                  return (
-                    <div
-                      key={sym}
-                      className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm transition ${
-                        isActive
-                          ? 'bg-emerald-500/15 text-emerald-300'
-                          : 'text-slate-300 hover:bg-slate-800/60'
-                      }`}
+                {watchlist.length === 0 ? (
+                  <div className="rounded-lg border border-slate-800/80 bg-[#0b0f17] p-4 text-center text-xs text-slate-400">
+                    <p>{t('market.emptyWatchlist')}</p>
+                    <button
+                      type="button"
+                      onClick={() => setRightPanelTab('catalog')}
+                      className="mt-3 rounded-md bg-emerald-600/20 px-3 py-1.5 font-medium text-emerald-300 hover:bg-emerald-600/30"
                     >
-                      <button
-                        type="button"
-                        onClick={() => setSymbol(sym)}
-                        className="flex-1 text-left font-semibold"
+                      {t('market.openCatalogBtn')}
+                    </button>
+                  </div>
+                ) : (
+                  watchlist.map((item) => {
+                    const isActive = item.symbol === symbol;
+                    return (
+                      <div
+                        key={item.id}
+                        className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm transition ${
+                          isActive
+                            ? 'bg-emerald-500/15 text-emerald-300'
+                            : 'text-slate-200 hover:bg-slate-800/60'
+                        }`}
                       >
-                        {sym}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void toggleWatchlist(sym)}
-                        className="p-1 text-slate-400 hover:text-amber-400"
+                        <button
+                          type="button"
+                          onClick={() => setSymbol(item.symbol)}
+                          className="flex-1 text-left font-semibold"
+                        >
+                          {item.symbol}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void toggleWatchlist(item.symbol)}
+                          className="p-1 text-amber-400 hover:text-slate-400"
+                          title={t('market.toggleWatchlist')}
+                        >
+                          <Star className="h-3.5 w-3.5 fill-amber-400" />
+                        </button>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            )}
+
+            {rightPanelTab === 'catalog' && (
+              <div className="space-y-3">
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
+                  <input
+                    type="text"
+                    value={catalogFilter}
+                    onChange={(e) => setCatalogFilter(e.target.value)}
+                    placeholder={t('market.catalogFilterPlaceholder')}
+                    className="w-full rounded-md border border-slate-700/80 bg-[#0b0f17] py-1.5 pl-8 pr-2.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  {filteredCatalog.map((category) => {
+                    const isCollapsed = collapsedCategories[category.id] ?? false;
+                    return (
+                      <div
+                        key={category.id}
+                        className="overflow-hidden rounded-lg border border-slate-800/80 bg-[#0b0f17]"
                       >
-                        <Star
-                          className={`h-3.5 w-3.5 ${pinned ? 'fill-amber-400 text-amber-400' : ''}`}
-                        />
-                      </button>
-                    </div>
-                  );
-                })}
+                        <button
+                          type="button"
+                          onClick={() => toggleCategory(category.id)}
+                          className="flex w-full items-center justify-between bg-slate-900/70 px-3 py-2 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-300 hover:bg-slate-800/70"
+                        >
+                          <span className="flex items-center gap-1.5">
+                            {isCollapsed ? (
+                              <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
+                            ) : (
+                              <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+                            )}
+                            {t(`market.catalogCategories.${category.id}`)}
+                          </span>
+                          <span className="text-[10px] text-slate-500">
+                            {category.items.length}
+                          </span>
+                        </button>
+
+                        {!isCollapsed && (
+                          <div className="divide-y divide-slate-800/60">
+                            {category.items.map((item) => {
+                              const pinned = watchlist.some((w) => w.symbol === item.symbol);
+                              const isActive = item.symbol === symbol;
+                              return (
+                                <div
+                                  key={item.symbol}
+                                  className={`flex items-center justify-between px-3 py-2 text-xs transition ${
+                                    isActive
+                                      ? 'bg-emerald-500/15 text-emerald-300'
+                                      : 'text-slate-200 hover:bg-slate-800/50'
+                                  }`}
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() => setSymbol(item.symbol)}
+                                    className="min-w-0 flex-1 pr-2 text-left"
+                                  >
+                                    <div className="flex items-center gap-1.5">
+                                      <span className="font-semibold">{item.symbol}</span>
+                                      <span className="rounded bg-slate-800 px-1 py-0.5 text-[9px] text-slate-400">
+                                        {item.assetType}
+                                      </span>
+                                    </div>
+                                    <div className="truncate text-[11px] text-slate-400">
+                                      {item.name}
+                                    </div>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => void toggleWatchlist(item.symbol)}
+                                    className="shrink-0 p-1 text-slate-400 hover:text-amber-400"
+                                    title={t('market.toggleWatchlist')}
+                                  >
+                                    <Star
+                                      className={`h-3.5 w-3.5 ${
+                                        pinned ? 'fill-amber-400 text-amber-400' : ''
+                                      }`}
+                                    />
+                                  </button>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             )}
           </div>
