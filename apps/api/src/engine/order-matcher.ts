@@ -117,8 +117,7 @@ export class OrderEngine {
 
   private isExpired(order: typeof orders.$inferSelect): boolean {
     return (
-      order.timeInForce === 'DAY' &&
-      this.now() >= getDayOrderExpiryMs(Date.parse(order.createdAt))
+      order.timeInForce === 'DAY' && this.now() >= getDayOrderExpiryMs(Date.parse(order.createdAt))
     );
   }
 
@@ -335,10 +334,7 @@ export class OrderEngine {
 
     if (!guard.allowed) {
       if (order.status !== 'PENDING') {
-        await this.db
-          .update(orders)
-          .set({ status: 'PENDING' })
-          .where(eq(orders.id, order.id));
+        await this.db.update(orders).set({ status: 'PENDING' }).where(eq(orders.id, order.id));
         const [updated] = await this.db.select().from(orders).where(eq(orders.id, order.id));
         return { filled: false, order: updated ?? order, guardReason: guard.code };
       }
@@ -576,10 +572,7 @@ export class OrderEngine {
     ]);
 
     const [filledOrder] = await this.db.select().from(orders).where(eq(orders.id, order.id));
-    const [createdTrade] = await this.db
-      .select()
-      .from(trades)
-      .where(eq(trades.id, tradeRecord.id));
+    const [createdTrade] = await this.db.select().from(trades).where(eq(trades.id, tradeRecord.id));
 
     return {
       filled: true,
@@ -597,11 +590,7 @@ export class OrderEngine {
   }
 
   private async cancelActiveOrder(orderId: string) {
-    const [order] = await this.db
-      .select()
-      .from(orders)
-      .where(eq(orders.id, orderId))
-      .limit(1);
+    const [order] = await this.db.select().from(orders).where(eq(orders.id, orderId)).limit(1);
 
     if (!order) {
       throw new DomainError(APP_ERROR_CODES.ORDER_NOT_FOUND, 404);
@@ -623,10 +612,7 @@ export class OrderEngine {
       throw new DomainError(APP_ERROR_CODES.ORDER_NOT_CANCELLABLE, 400);
     }
 
-    await this.db
-      .update(orders)
-      .set({ status: 'CANCELLED' })
-      .where(eq(orders.id, order.id));
+    await this.db.update(orders).set({ status: 'CANCELLED' }).where(eq(orders.id, order.id));
 
     const [cancelled] = await this.db.select().from(orders).where(eq(orders.id, order.id));
     return cancelled;

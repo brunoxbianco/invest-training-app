@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Makiety GUI</title>
+<style>
+  body{margin:0;font-family:var(--font-sans,system-ui,sans-serif);color:var(--foreground,#222)}
+  .bar{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;margin-bottom:8px}
+  .seg{display:flex;gap:4px;flex-wrap:wrap}
+  .seg button{font:inherit;font-size:13px;padding:6px 12px;border-radius:8px;cursor:pointer;background:transparent;color:inherit;border:1px solid var(--border,#8886)}
+  .seg button[aria-pressed=true]{background:var(--primary,#2563eb);color:var(--primary-foreground,#fff);border-color:transparent}
+  #note{font-size:13px;line-height:1.45;margin:0 0 10px;color:var(--muted-foreground,#777)}
+  #wrap{position:relative;overflow:hidden;border-radius:12px;border:1px solid var(--border,#8884)}
+  #stage{width:1200px;height:760px;transform-origin:top left;position:absolute;top:0;left:0}
+  .s{width:1200px;height:760px;display:flex;overflow:hidden;font-size:13px}
+  .s *{box-sizing:border-box}
+  .row{display:flex;align-items:center;gap:10px}
+  .between{justify-content:space-between}
+  .col{display:flex;flex-direction:column;gap:12px}
+  .up{color:var(--up)} .down{color:var(--down)} .dim{color:var(--dim)}
+  .num{font-variant-numeric:tabular-nums}
+  table{width:100%;border-collapse:collapse} td,th{padding:7px 8px;text-align:right;border-bottom:1px solid var(--line);font-weight:400}
+  th{color:var(--dim);font-size:11px} td:first-child,th:first-child{text-align:left}
+  .btn{border-radius:8px;padding:11px;text-align:center;font-weight:600;background:var(--acc);color:var(--acc-fg)}
+  .field{border:1px solid var(--line);border-radius:8px;padding:8px 10px;display:flex;justify-content:space-between}
+  .chips{display:flex;gap:4px}.chips span{padding:4px 9px;border-radius:6px;color:var(--dim)}
+  .chips span.on{background:var(--soft);color:var(--fg)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+
+  /* A: terminal */
+  .a{--bg:#0b0e14;--card:#11151f;--line:#222938;--soft:#232b3b;--fg:#d7dce5;--dim:#737e92;--up:#22ab94;--down:#f7525f;--acc:#22ab94;--acc-fg:#04120f;--r:0px;background:var(--bg);color:var(--fg);font-size:12px}
+  .a .rail{width:48px;background:var(--card);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:8px;padding-top:10px}
+  .a .rail b{width:32px;height:32px;display:grid;place-items:center;border-radius:6px;color:var(--dim);font-size:16px}
+  .a .rail b.on{background:var(--soft);color:var(--up)}
+  .a .top{height:44px;border-bottom:1px solid var(--line);background:var(--card);padding:0 12px}
+  .a .pane{background:var(--card);border-left:1px solid var(--line)}
+  .a .btn{border-radius:4px}.a .field{border-radius:4px;background:var(--bg)}
+
+  /* B: guide */
+  .b{--bg:#f7f5f0;--card:#fff;--line:#e6e1d6;--soft:#eeeae0;--fg:#242a2f;--dim:#6d737a;--up:#1a7f5a;--down:#c0453b;--acc:#2f5fd0;--acc-fg:#fff;--r:16px;background:var(--bg);color:var(--fg);flex-direction:column;font-size:14px}
+  .b .nav{height:60px;background:var(--card);border-bottom:1px solid var(--line);padding:0 28px}
+  .b .nav span{padding:8px 14px;border-radius:99px;color:var(--dim)}
+  .b .nav span.on{background:#e8eefb;color:var(--acc);font-weight:600}
+  .b .body{flex:1;display:grid;gap:18px;padding:20px 28px;min-height:0}
+  .b .tip{background:#fdf3d7;border-color:#f0dfa4}
+  .b .step{width:22px;height:22px;border-radius:99px;background:var(--acc);color:#fff;display:grid;place-items:center;font-size:12px}
+  .b h2{margin:0;font-size:22px}
+
+  /* C: portfolio first */
+  .c{--bg:#101014;--card:#1a1a21;--line:#2c2c36;--soft:#2b2b37;--fg:#ececf1;--dim:#8d8d9d;--up:#4ade80;--down:#fb7185;--acc:#8b7cf6;--acc-fg:#fff;--r:18px;background:var(--bg);color:var(--fg)}
+  .c .side{width:200px;padding:20px 14px;display:flex;flex-direction:column;gap:6px;border-right:1px solid var(--line)}
+  .c .side span{padding:10px 12px;border-radius:12px;color:var(--dim)}
+  .c .side span.on{background:var(--soft);color:var(--fg)}
+  .c .main{flex:1;padding:20px 24px;min-width:0}
+  .c .big{font-size:38px;font-weight:700;letter-spacing:-1px}
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="seg" id="variants">
+    <button data-v="A" aria-pressed="true">A · Terminal</button>
+    <button data-v="B">B · Przewodnik</button>
+    <button data-v="C">C · Mój portfel</button>
+  </div>
+  <div class="seg" id="views">
+    <button data-s="m" aria-pressed="true">Rynek</button>
+    <button data-s="p">Portfel</button>
+  </div>
+</div>
+<p id="note"></p>
+<div id="wrap"><div id="stage"></div></div>
+
+<script>
+// Sample data only. Deterministic so every render looks the same.
+function series(n, start, drift, amp, seed){
+  let v=start, x=seed; const out=[];
+  for(let i=0;i<n;i++){ x=(x*9301+49297)%233280; const o=v; v+= (x/233280-0.5)*amp+drift; out.push([o,v,Math.max(o,v)+amp*.3*(x%7)/7,Math.min(o,v)-amp*.3*(x%5)/5,x%100]); }
+  return out;
+}
+function chart(w,h,type,data,color,cmp){
+  const all=data.flatMap(d=>[d[2],d[3]]).concat(cmp?cmp.map(d=>d[1]):[]);
+  const lo=Math.min(...all), hi=Math.max(...all);
+  const X=i=>i*(w-50)/data.length+4, Y=v=>8+(hi-v)/(hi-lo)*(h-(type==='candle'?70:24));
+  let s=`<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="display:block">`;
+  for(let k=0;k<5&&h>100;k++){const v=lo+(hi-lo)*k/4; s+=`<line x1="0" x2="${w-44}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${w-38}" y="${Y(v)+4}" font-size="10" fill="var(--dim)">${v.toFixed(0)}</text>`;}
+  if(type==='candle'){
+    data.forEach((d,i)=>{const c=d[1]>=d[0]?'var(--up)':'var(--down)', x=X(i)+3;
+      s+=`<line x1="${x}" x2="${x}" y1="${Y(d[2])}" y2="${Y(d[3])}" stroke="${c}"/><rect x="${x-3}" y="${Y(Math.max(d[0],d[1]))}" width="6" height="${Math.max(1,Math.abs(Y(d[0])-Y(d[1])))}" fill="${c}"/><rect x="${x-3}" y="${h-d[4]*.4}" width="6" height="${d[4]*.4}" fill="${c}" opacity=".3"/>`;});
+  } else {
+    const line=a=>a.map((d,i)=>`${i?'L':'M'}${X(i)},${Y(d[1])}`).join('');
+    s+=`<path d="${line(data)}L${X(data.length-1)},${h}L${X(0)},${h}Z" fill="${color}" opacity=".12"/><path d="${line(data)}" fill="none" stroke="${color}" stroke-width="2.5"/>`;
+    if(cmp) s+=`<path d="${line(cmp)}" fill="none" stroke="var(--dim)" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+  }
+  return s+'</svg>';
+}
+const price=series(90,318,.27,7,11), equity=series(80,10000,11,130,5), spy=series(80,10000,6,70,23);
+const holdings=[['AAPL','Apple','10','328,10','342,88','+147,80','+4,5%',1],['VOO','Vanguard S&P 500','4','612,40','628,15','+63,00','+2,6%',1],['NVDA','NVIDIA','6','188,20','181,05','−42,90','−3,8%',0]];
+const posTable=()=>`<table><tr><th>Symbol</th><th>Ilość</th><th>Śr. cena</th><th>Teraz</th><th>Zysk / strata</th><th>%</th></tr>${holdings.map(h=>`<tr class="num"><td><b>${h[0]}</b> <span class="dim">${h[1]}</span></td><td>${h[2]}</td><td>${h[3]}</td><td>${h[4]}</td><td class="${h[7]?'up':'down'}">${h[5]} $</td><td class="${h[7]?'up':'down'}">${h[6]}</td></tr>`).join('')}</table>`;
+
+/* ---------- A ---------- */
+const railA=on=>`<div class="rail">${['▥','◔','≡','⚙'].map((i,k)=>`<b class="${k===on?'on':''}">${i}</b>`).join('')}</div>`;
+const topA=`<div class="top row between"><div class="row"><span class="field" style="width:190px"><span class="dim">⌕ Szukaj  ( / )</span></span><b style="font-size:15px">AAPL</b><span class="num" style="font-size:15px">342,88</span><span class="up num">+1,34 (+0,39%)</span><span class="up">● LIVE</span></div><div class="row"><span class="dim">Sesja otwarta · zamknięcie za 2h 10m</span><span class="num">Kapitał <b>10 614,20 $</b></span></div></div>`;
+const A={
+ m:`<div class="s a">${railA(0)}<div style="flex:1;display:flex;flex-direction:column;min-width:0">${topA}
+  <div style="flex:1;display:flex;min-height:0">
+   <div style="width:190px;border-right:1px solid var(--line);padding:8px"><div class="dim" style="padding:4px 8px">OBSERWOWANE</div><table>${[['AAPL','342,88','+0,39%',1],['MSFT','512,30','+0,12%',1],['NVDA','181,05','−1,20%',0],['SPY','689,40','+0,28%',1],['VOO','628,15','+0,27%',1],['QQQ','624,02','+0,41%',1],['AMZN','241,77','−0,35%',0],['TSLA','471,90','+2,10%',1],['JPM','327,15','+0,05%',1],['LLY','1071,2','−0,62%',0]].map((r,i)=>`<tr class="num" style="${i?'':'background:var(--soft)'}"><td><b>${r[0]}</b></td><td>${r[1]}</td><td class="${r[3]?'up':'down'}">${r[2]}</td></tr>`).join('')}</table></div>
+   <div style="flex:1;display:flex;flex-direction:column;min-width:0">
+    <div class="row between" style="padding:6px 10px"><div class="chips"><span>1D</span><span>1T</span><span>1M</span><span class="on">3M</span><span>1R</span><span>5L</span></div><div class="chips"><span class="on">Świece</span><span>Linia</span><span>SMA</span><span>RSI</span></div></div>
+    <div style="padding:0 6px">${chart(690,440,'candle',price)}</div>
+    <div style="border-top:1px solid var(--line);flex:1;background:var(--card);padding:6px 8px"><div class="chips"><span class="on">Pozycje (3)</span><span>Zlecenia (1)</span><span>Historia</span></div>${posTable()}</div>
+   </div>
+   <div class="pane col" style="width:270px;padding:12px">
+    <div class="row" style="gap:4px"><div class="btn" style="flex:1">Kup</div><div class="btn" style="flex:1;background:var(--soft);color:var(--dim)">Sprzedaj</div></div>
+    <div class="chips"><span class="on">Market</span><span>Limit</span><span>Stop</span><span>Stop-limit</span></div>
+    <div class="dim">Ilość</div><div class="field num"><span>5</span><span class="dim">szt.</span></div>
+    <div class="chips"><span>10%</span><span class="on">25%</span><span>50%</span><span>Max</span></div>
+    <div class="dim">Ważność</div><div class="field">DAY <span class="dim">▾</span></div>
+    <table class="num"><tr><td>Wartość</td><td>1 714,40 $</td></tr><tr><td>Prowizja</td><td>0,00 $</td></tr><tr><td><b>Razem</b></td><td><b>1 714,40 $</b></td></tr></table>
+    <div class="btn">Kup 5 AAPL</div>
+   </div></div></div></div>`,
+ p:`<div class="s a">${railA(1)}<div style="flex:1;display:flex;flex-direction:column">${topA}
+  <div style="display:grid;grid-template-columns:repeat(5,1fr);border-bottom:1px solid var(--line)">${[['Kapitał','10 614,20 $',''],['Gotówka','3 586,50 $',''],['Pozycje','7 027,70 $',''],['Wynik','+614,20 $ (+6,1%)','up'],['vs SPY','+2,3 pp','up']].map(k=>`<div style="padding:12px 16px;border-right:1px solid var(--line)"><div class="dim">${k[0]}</div><div class="num ${k[2]}" style="font-size:18px">${k[1]}</div></div>`).join('')}</div>
+  <div style="padding:10px">${chart(1130,300,'line',equity,'var(--up)',spy)}</div>
+  <div style="padding:0 16px;font-size:13px">${posTable()}</div></div></div>`};
+
+/* ---------- B ---------- */
+const navB=on=>`<div class="nav row between"><div class="row"><b style="font-size:17px">Invest Training</b><span style="padding:0 8px"></span>${['Start','Rynek','Mój portfel','Nauka'].map((t,i)=>`<span class="${i===on?'on':''}">${t}</span>`).join('')}</div><div class="row dim">Giełda otwarta · <span>PL</span> · ⚙</div></div>`;
+const B={
+ m:`<div class="s b">${navB(1)}<div class="body" style="grid-template-columns:1fr 390px">
+  <div class="col" style="min-width:0"><div class="card"><div class="row between"><div><h2>Apple <span class="dim" style="font-weight:400">AAPL</span></h2><div class="dim">Spółka technologiczna · giełda NASDAQ</div></div><div style="text-align:right"><h2 class="num">342,88 $</h2><div class="up">▲ 1,34 $ od wczoraj</div></div></div>
+    <div style="margin:12px 0 4px">${chart(700,300,'line',price,'var(--up)')}</div><div class="chips"><span>Dzień</span><span>Tydzień</span><span>Miesiąc</span><span class="on">3 miesiące</span><span>Rok</span><span>5 lat</span></div></div>
+   <div class="card tip"><b>💡 Czy wiesz, że…</b><div style="margin-top:4px">Cena jednej akcji nie mówi, czy firma jest „droga”. Liczy się cena w stosunku do zysków (wskaźnik C/Z). <u>Czytaj lekcję (3 min)</u></div></div></div>
+  <div class="card col" style="gap:14px">
+   <h2>Kup akcje Apple</h2>
+   <div class="row"><span class="step">1</span><b>Za ile chcesz kupić?</b></div>
+   <div class="field num" style="font-size:22px"><span>500</span><span class="dim">$</span></div>
+   <div class="dim">To około <b>1,46 akcji</b>. Masz 3 586,50 $ wolnej gotówki.</div>
+   <div class="row"><span class="step">2</span><b>Kiedy kupić?</b></div>
+   <div class="field" style="border:2px solid var(--acc)"><div><b>Od razu</b><div class="dim">po aktualnej cenie rynkowej</div></div>●</div>
+   <div class="field"><div><b>Gdy cena spadnie do…</b><div class="dim">zlecenie z limitem</div></div>○</div>
+   <div class="row"><span class="step">3</span><b>Sprawdź</b></div>
+   <div class="card tip" style="padding:10px">Po zakupie Apple i technologia to będzie <b>47% portfela</b>. Duży udział jednej branży zwiększa ryzyko.</div>
+   <div class="btn">Kup za 500 $</div><div class="dim" style="text-align:center">To wirtualne pieniądze. Nic nie ryzykujesz.</div>
+  </div></div></div>`,
+ p:`<div class="s b">${navB(2)}<div class="body" style="grid-template-columns:1fr 360px">
+  <div class="col" style="min-width:0"><div class="card"><div class="dim">Twój portfel jest wart</div><h2 class="num" style="font-size:34px">10 614,20 $</h2><div class="up">Zarobiłeś(-aś) 614,20 $ od startu (+6,1%)</div>${chart(730,210,'line',equity,'var(--acc)')}</div>
+   <div class="card">${posTable()}</div></div>
+  <div class="col"><div class="card"><b>Dywersyfikacja</b>${[['Technologia',42],['Fundusze ETF',24],['Gotówka',34]].map(r=>`<div style="margin-top:12px"><div class="row between"><span>${r[0]}</span><span>${r[1]}%</span></div><div style="height:8px;background:var(--soft);border-radius:9px"><div style="height:8px;width:${r[1]}%;background:var(--acc);border-radius:9px"></div></div></div>`).join('')}</div>
+   <div class="card tip"><b>Twoje następne kroki</b><div style="margin-top:8px;line-height:2">✅ Pierwszy zakup<br>✅ Kup fundusz ETF<br>⬜ Ustaw zlecenie z limitem<br>⬜ Lekcja: czym jest ryzyko walutowe</div></div></div></div></div>`};
+
+/* ---------- C ---------- */
+const sideC=on=>`<div class="side"><b style="font-size:16px;padding:0 12px 14px">◆ Invest</b>${['Przegląd','Odkrywaj','Transakcje','Dziennik','Ustawienia'].map((t,i)=>`<span class="${i===on?'on':''}">${t}</span>`).join('')}<div style="flex:1"></div><div class="card" style="padding:10px"><div class="dim">Portfel</div>Główny (USD) ▾</div></div>`;
+const C={
+ m:`<div class="s c">${sideC(1)}<div class="main col">
+  <div class="field" style="border-radius:14px;background:var(--card)"><span class="dim">⌕ Szukaj spółki lub ETF…</span><span class="dim">Ctrl K</span></div>
+  <div style="display:grid;grid-template-columns:1fr 320px;gap:18px;min-height:0">
+   <div class="col" style="min-width:0"><div><div class="dim">Apple Inc. · AAPL</div><div class="big num">342,88 $</div><div class="up">+1,34 $ (+0,39%) dzisiaj</div></div>
+    <div class="card">${chart(590,270,'line',price,'var(--acc)')}<div class="chips" style="justify-content:center"><span>1D</span><span>1T</span><span>1M</span><span class="on">3M</span><span>1R</span><span>5L</span></div></div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">${[['Twoja pozycja','10 szt.'],['Twój zysk','+147,80 $'],['Udział w portfelu','32%']].map(k=>`<div class="card"><div class="dim">${k[0]}</div><div style="font-size:19px" class="num">${k[1]}</div></div>`).join('')}</div></div>
+   <div class="card col"><div class="chips"><span class="on">Kup</span><span>Sprzedaj</span></div>
+    <div class="field">Typ <span>Market ▾</span></div><div class="field">Ilość <span class="num">5</span></div>
+    <div><b>Dlaczego kupujesz?</b><div class="dim">Wrócisz do tego przy sprzedaży.</div></div>
+    <div class="field" style="height:110px;align-items:start"><span>Stabilne przychody, chcę trzymać minimum rok…</span></div>
+    <div class="chips" style="flex-wrap:wrap"><span class="on">długi termin</span><span>okazja</span><span>test</span></div>
+    <div class="field num">Koszt <b>1 714,40 $</b></div><div class="btn">Kup i zapisz w dzienniku</div></div>
+  </div></div></div>`,
+ p:`<div class="s c">${sideC(0)}<div class="main col">
+  <div class="row between"><div><div class="dim">Wartość portfela</div><div class="big num">10 614,20 $</div><div class="up">+614,20 $ (+6,1%) · o 2,3 pp lepiej niż S&amp;P 500</div></div><div class="chips"><span>1M</span><span class="on">3M</span><span>1R</span><span>Całość</span></div></div>
+  <div class="card">${chart(920,250,'line',equity,'var(--acc)',spy)}<div class="dim">━ Twój portfel &nbsp; ┅ S&amp;P 500 (SPY)</div></div>
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">${holdings.map(h=>`<div class="card"><div class="row between"><b>${h[0]}</b><span class="${h[7]?'up':'down'}">${h[6]}</span></div><div class="dim">${h[1]} · ${h[2]} szt.</div>${chart(240,60,'line',series(30,100,h[7]?.6:-.5,6,h[0].length*17),h[7]?'var(--up)':'var(--down)')}</div>`).join('')}</div>
+  <div class="card"><b>Ostatni wpis w dzienniku</b><div class="dim" style="margin-top:6px">NVDA, 12.12: „Kupuję, bo wszyscy o niej mówią.” Wynik od zakupu: <span class="down">−3,8%</span>. Czy powód nadal jest aktualny?</div></div></div></div>`};
+
+const notes={A:'<b>Gęsty terminal</b>, rozwinięcie obecnego wyglądu: wszystko na jednym ekranie (obserwowane, wykres, zlecenie, pozycje). Najmniej przeróbek; najtrudniejszy dla początkujących i na telefonie.',
+ B:'<b>Jasny przewodnik</b> dla początkujących: zakup w krokach, kwota zamiast liczby akcji, ostrzeżenia o ryzyku i lekcje. Najlepszy do nauki; zaawansowane typy zleceń i analiza schodzą na dalszy plan.',
+ C:'<b>Portfel w centrum</b>: historia wartości, porównanie z S&amp;P 500 i dziennik decyzji. Wymaga nowych danych w backendzie (historia portfela, notatki do transakcji).'};
+const all={A,B,C}; let v='A', s='m';
+const stage=document.getElementById('stage'), wrap=document.getElementById('wrap');
+function fit(){const k=wrap.clientWidth/1200; stage.style.transform=`scale(${k})`; wrap.style.height=760*k+'px';}
+function show(){stage.innerHTML=all[v][s]; document.getElementById('note').innerHTML=notes[v]+' <i>Dane przykładowe.</i>'; fit();}
+for(const [id,attr] of [['variants','v'],['views','s']]) document.getElementById(id).addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  [...b.parentNode.children].forEach(c=>c.setAttribute('aria-pressed',c===b));
+  if(attr==='v') v=b.dataset.v; else s=b.dataset.s; show();});
+const q=location.hash.slice(1); if(q){v=q[0]||v; s=q[1]||s;}
+addEventListener('resize',fit); show();
+</script>
+</body>
+</html>

@@ -11,7 +11,12 @@ class ControllableMarketData implements MarketDataProvider {
   public quotes = new Map<string, Quote>();
   public fxRates = new Map<string, number>([['USD_PLN', 4.0]]);
 
-  public setQuote(symbol: string, price: number, quoteTimestamp: number, source: Quote['source'] = 'finnhub_ws') {
+  public setQuote(
+    symbol: string,
+    price: number,
+    quoteTimestamp: number,
+    source: Quote['source'] = 'finnhub_ws',
+  ) {
     this.quotes.set(symbol.toUpperCase(), {
       symbol: symbol.toUpperCase(),
       price,

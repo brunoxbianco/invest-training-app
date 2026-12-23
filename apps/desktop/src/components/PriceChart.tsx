@@ -10,6 +10,7 @@ import {
   type UTCTimestamp,
 } from 'lightweight-charts';
 import type { Candle, Order, Quote } from '@invest/shared';
+import { rsi, sma } from '../lib/trading';
 
 export type ChartMode = 'candles' | 'area';
 
@@ -20,7 +21,32 @@ interface PriceChartProps {
   liveQuote?: Quote | null;
   mode: ChartMode;
   activeOrders?: Order[];
+  showSma?: boolean;
+  /** RSI(14) takes the place of the volume bars */
+  showRsi?: boolean;
+  showVolume?: boolean;
   resetZoomSignal?: number;
+}
+
+interface Series {
+  main: ISeriesApi<'Candlestick'> | ISeriesApi<'Area'>;
+  volume: ISeriesApi<'Histogram'> | null;
+  sma: ISeriesApi<'Line'> | null;
+  rsi: ISeriesApi<'Line'> | null;
+}
+
+function themeColors(element: Element) {
+  const style = getComputedStyle(element);
+  const read = (name: string) => style.getPropertyValue(`--ui-${name}`).trim();
+  return {
+    surface: read('surface'),
+    line: read('line'),
+    dim: read('dim'),
+    up: read('up'),
+    down: read('down'),
+    warn: read('warn'),
+    acc: read('acc'),
+  };
 }
 
 export function PriceChart({
@@ -29,169 +55,138 @@ export function PriceChart({
   liveQuote,
   mode,
   activeOrders = [],
+  showSma = false,
+  showRsi = false,
+  showVolume = true,
   resetZoomSignal = 0,
 }: PriceChartProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
-  const mainSeriesRef = useRef<ISeriesApi<'Candlestick'> | ISeriesApi<'Area'> | null>(null);
-  const volumeSeriesRef = useRef<ISeriesApi<'Histogram'> | null>(null);
+  const seriesRef = useRef<Series | null>(null);
   const priceLinesRef = useRef<IPriceLine[]>([]);
   const lastCandleRef = useRef<Candle | null>(null);
-  const lastFittedKeyRef = useRef<string>('');
-  const currentModeRef = useRef<ChartMode>(mode);
+  const fittedKeyRef = useRef('');
 
-  // 1. Initialize chart instance ONCE and keep it responsive in both width and height
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
-
+    const colors = themeColors(container);
     const chart = createChart(container, {
+      autoSize: true,
       layout: {
-        background: { type: ColorType.Solid, color: '#0d1117' },
-        textColor: '#94a3b8',
+        background: { type: ColorType.Solid, color: colors.surface },
+        textColor: colors.dim,
       },
-      grid: {
-        vertLines: { color: '#1b2230' },
-        horzLines: { color: '#1b2230' },
-      },
-      crosshair: {
-        mode: CrosshairMode.Normal,
-        vertLine: { color: '#475569', labelBackgroundColor: '#1e293b' },
-        horzLine: { color: '#475569', labelBackgroundColor: '#1e293b' },
-      },
-      rightPriceScale: {
-        borderColor: '#242c3c',
-        scaleMargins: {
-          top: 0.08,
-          bottom: 0.22,
-        },
-      },
-      timeScale: {
-        borderColor: '#242c3c',
-        timeVisible: true,
-        secondsVisible: false,
-        rightOffset: 6,
-      },
-      width: Math.max(300, container.clientWidth),
-      height: Math.max(320, container.clientHeight),
+      grid: { vertLines: { color: colors.line }, horzLines: { color: colors.line } },
+      crosshair: { mode: CrosshairMode.Normal },
+      rightPriceScale: { borderColor: colors.line, scaleMargins: { top: 0.08, bottom: 0.22 } },
+      timeScale: { borderColor: colors.line, timeVisible: true, secondsVisible: false },
     });
-
-    const volumeSeries = chart.addHistogramSeries({
-      priceFormat: { type: 'volume' },
-      priceScaleId: '',
-    });
-    volumeSeries.priceScale().applyOptions({
-      scaleMargins: {
-        top: 0.84,
-        bottom: 0,
-      },
-    });
-
     chartRef.current = chart;
-    volumeSeriesRef.current = volumeSeries;
-
-    const observer = new ResizeObserver((entries) => {
-      const rect = entries[0]?.contentRect;
-      if (rect && rect.width > 0 && rect.height > 0) {
-        chart.applyOptions({
-          width: Math.floor(rect.width),
-          height: Math.floor(rect.height),
-        });
-      }
-    });
-    observer.observe(container);
-
     return () => {
-      observer.disconnect();
-      priceLinesRef.current = [];
-      mainSeriesRef.current = null;
-      volumeSeriesRef.current = null;
       chart.remove();
       chartRef.current = null;
     };
   }, []);
 
-  // 2. Recreate ONLY the main series when switching between 'candles' and 'area'
+  // Rebuild the series and load the data whenever the dataset or what is shown changes
   useEffect(() => {
     const chart = chartRef.current;
-    if (!chart) return;
-
-    if (mainSeriesRef.current) {
-      chart.removeSeries(mainSeriesRef.current);
-      mainSeriesRef.current = null;
-      priceLinesRef.current = [];
-    }
-
-    currentModeRef.current = mode;
-
-    if (mode === 'candles') {
-      mainSeriesRef.current = chart.addCandlestickSeries({
-        upColor: '#089981',
-        downColor: '#f23645',
-        borderVisible: false,
-        wickUpColor: '#089981',
-        wickDownColor: '#f23645',
-      });
-    } else {
-      mainSeriesRef.current = chart.addAreaSeries({
-        lineColor: '#10b981',
-        topColor: 'rgba(16, 185, 129, 0.30)',
-        bottomColor: 'rgba(16, 185, 129, 0.01)',
-        lineWidth: 2,
-      });
-    }
-  }, [mode]);
-
-  // 3. Load candle dataset and call fitContent() ONLY when chartKey (symbol/timeframe) changes
-  useEffect(() => {
-    const chart = chartRef.current;
-    const mainSeries = mainSeriesRef.current;
-    const volumeSeries = volumeSeriesRef.current;
-    if (!chart || !mainSeries || !volumeSeries) return;
-
+    const container = containerRef.current;
+    if (!chart || !container) return;
+    const colors = themeColors(container);
     const sorted = [...candles].sort((a, b) => a.time - b.time);
-    lastCandleRef.current = sorted.length > 0 ? (sorted[sorted.length - 1] ?? null) : null;
+    const closes = sorted.map((c) => c.close);
+    const at = (i: number) => (sorted[i] as Candle).time as UTCTimestamp;
 
-    if (currentModeRef.current === 'candles') {
-      (mainSeries as ISeriesApi<'Candlestick'>).setData(
-        sorted.map((c) => ({
-          time: c.time as UTCTimestamp,
-          open: c.open,
-          high: c.high,
-          low: c.low,
-          close: c.close,
-        })),
+    const main =
+      mode === 'candles'
+        ? chart.addCandlestickSeries({
+            upColor: colors.up,
+            downColor: colors.down,
+            borderVisible: false,
+            wickUpColor: colors.up,
+            wickDownColor: colors.down,
+          })
+        : chart.addAreaSeries({
+            lineColor: colors.up,
+            topColor: `${colors.up}40`,
+            bottomColor: `${colors.up}05`,
+            lineWidth: 2,
+          });
+    if (mode === 'candles') {
+      (main as ISeriesApi<'Candlestick'>).setData(
+        sorted.map((c) => ({ ...c, time: c.time as UTCTimestamp })),
       );
     } else {
-      (mainSeries as ISeriesApi<'Area'>).setData(
+      (main as ISeriesApi<'Area'>).setData(
+        sorted.map((c) => ({ time: c.time as UTCTimestamp, value: c.close })),
+      );
+    }
+
+    const series: Series = { main, volume: null, sma: null, rsi: null };
+
+    if (showRsi) {
+      series.rsi = chart.addLineSeries({
+        priceScaleId: 'rsi',
+        color: colors.acc,
+        lineWidth: 1,
+        title: 'RSI 14',
+      });
+      series.rsi.priceScale().applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
+      series.rsi.setData(rsi(closes).map((value, i) => ({ time: at(i + 14), value })));
+    } else if (showVolume) {
+      series.volume = chart.addHistogramSeries({
+        priceFormat: { type: 'volume' },
+        priceScaleId: '',
+      });
+      series.volume.priceScale().applyOptions({ scaleMargins: { top: 0.84, bottom: 0 } });
+      series.volume.setData(
         sorted.map((c) => ({
           time: c.time as UTCTimestamp,
-          value: c.close,
+          value: c.volume,
+          color: `${c.close >= c.open ? colors.up : colors.down}45`,
         })),
       );
     }
 
-    volumeSeries.setData(
-      sorted.map((c) => ({
-        time: c.time as UTCTimestamp,
-        value: c.volume,
-        color: c.close >= c.open ? 'rgba(8, 153, 129, 0.28)' : 'rgba(242, 54, 69, 0.28)',
-      })),
-    );
-
-    if (lastFittedKeyRef.current !== chartKey && sorted.length > 0) {
-      chart.timeScale().fitContent();
-      lastFittedKeyRef.current = chartKey;
+    if (showSma) {
+      series.sma = chart.addLineSeries({ color: colors.warn, lineWidth: 1, title: 'SMA 20' });
+      series.sma.setData(sma(closes, 20).map((value, i) => ({ time: at(i + 19), value })));
     }
-  }, [candles, mode, chartKey]);
 
-  // 4. Update the latest bar in-place on live quote ticks WITHOUT resetting zoom or pan
+    seriesRef.current = series;
+    lastCandleRef.current = sorted.at(-1) ?? null;
+
+    // Refreshed candles keep the zoom; only another symbol or range refits
+    // Waits two frames: autoSize measures the container only after the first one
+    let frame = 0;
+    if (fittedKeyRef.current !== chartKey && sorted.length > 0) {
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => {
+          chart.timeScale().fitContent();
+          fittedKeyRef.current = chartKey;
+        });
+      });
+    }
+
+    return () => {
+      cancelAnimationFrame(frame);
+      seriesRef.current = null;
+      priceLinesRef.current = [];
+      // The chart itself may already be gone when the component unmounts
+      if (chartRef.current !== chart) return;
+      for (const s of [series.main, series.volume, series.sma, series.rsi]) {
+        if (s) chart.removeSeries(s);
+      }
+    };
+  }, [candles, mode, chartKey, showSma, showRsi, showVolume]);
+
+  // Move the latest bar on live ticks without touching zoom or pan
   useEffect(() => {
-    const mainSeries = mainSeriesRef.current;
+    const series = seriesRef.current;
     const last = lastCandleRef.current;
-    if (!mainSeries || !last || !liveQuote || !Number.isFinite(liveQuote.price)) {
-      return;
-    }
+    if (!series || !last || !liveQuote || !Number.isFinite(liveQuote.price)) return;
 
     const updated: Candle = {
       ...last,
@@ -200,54 +195,43 @@ export function PriceChart({
       low: Math.min(last.low, liveQuote.price),
     };
     lastCandleRef.current = updated;
-
-    if (currentModeRef.current === 'candles') {
-      (mainSeries as ISeriesApi<'Candlestick'>).update({
-        time: updated.time as UTCTimestamp,
-        open: updated.open,
-        high: updated.high,
-        low: updated.low,
-        close: updated.close,
-      });
+    const time = updated.time as UTCTimestamp;
+    if (mode === 'candles') {
+      (series.main as ISeriesApi<'Candlestick'>).update({ ...updated, time });
     } else {
-      (mainSeries as ISeriesApi<'Area'>).update({
-        time: updated.time as UTCTimestamp,
-        value: updated.close,
-      });
+      (series.main as ISeriesApi<'Area'>).update({ time, value: updated.close });
     }
-  }, [liveQuote?.price, liveQuote?.quoteTimestamp]);
+  }, [liveQuote, candles, mode]);
 
-  // 5. Update active order price lines in-place WITHOUT touching zoom/pan
+  // Dashed lines for the prices of active orders
   useEffect(() => {
-    const mainSeries = mainSeriesRef.current;
-    if (!mainSeries) return;
-
-    for (const line of priceLinesRef.current) {
-      mainSeries.removePriceLine(line);
-    }
-    priceLinesRef.current = [];
-
+    const series = seriesRef.current;
+    const container = containerRef.current;
+    if (!series || !container) return;
+    const colors = themeColors(container);
     for (const order of activeOrders) {
       const price = order.limitPrice ?? order.stopPrice;
-      if (price && price > 0) {
-        const line = mainSeries.createPriceLine({
+      if (!price) continue;
+      priceLinesRef.current.push(
+        series.main.createPriceLine({
           price,
-          color: order.side === 'BUY' ? '#34d399' : '#fb7185',
+          color: order.side === 'BUY' ? colors.up : colors.down,
           lineWidth: 1,
           lineStyle: LineStyle.Dashed,
-          axisLabelVisible: true,
           title: `${order.side} ${order.type} (${order.quantity})`,
-        });
-        priceLinesRef.current.push(line);
+        }),
+      );
+    }
+    return () => {
+      if (seriesRef.current === series) {
+        for (const line of priceLinesRef.current) series.main.removePriceLine(line);
       }
-    }
-  }, [activeOrders, mode]);
+      priceLinesRef.current = [];
+    };
+  }, [activeOrders, candles, mode, showSma, showRsi]);
 
-  // 6. Manual Reset Zoom button support
   useEffect(() => {
-    if (resetZoomSignal > 0 && chartRef.current) {
-      chartRef.current.timeScale().fitContent();
-    }
+    if (resetZoomSignal > 0) chartRef.current?.timeScale().fitContent();
   }, [resetZoomSignal]);
 
   return <div ref={containerRef} className="h-full w-full overflow-hidden" />;

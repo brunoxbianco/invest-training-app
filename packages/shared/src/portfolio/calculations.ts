@@ -30,14 +30,8 @@ export function calculateFxConversion(params: {
   notionalInstrument: number;
   fxSpreadPercent: number;
 }): FxConversionResult {
-  const {
-    instrumentCurrency,
-    baseCurrency,
-    midFxRate,
-    side,
-    notionalInstrument,
-    fxSpreadPercent,
-  } = params;
+  const { instrumentCurrency, baseCurrency, midFxRate, side, notionalInstrument, fxSpreadPercent } =
+    params;
 
   if (instrumentCurrency === baseCurrency) {
     return { effectiveRate: 1, fxFeeBase: 0 };
@@ -45,9 +39,7 @@ export function calculateFxConversion(params: {
 
   const spreadFraction = Math.max(0, fxSpreadPercent) / 100;
   const effectiveRate =
-    side === 'BUY'
-      ? midFxRate * (1 + spreadFraction)
-      : midFxRate * (1 - spreadFraction);
+    side === 'BUY' ? midFxRate * (1 + spreadFraction) : midFxRate * (1 - spreadFraction);
 
   const fxFeeBase = roundTo(notionalInstrument * midFxRate * spreadFraction, 4);
 
@@ -104,8 +96,7 @@ export function calculateOrderExecutionAmounts(params: {
   commissionPercent: number;
 }): OrderExecutionAmounts {
   const notionalInstrument = roundTo(params.quantity * params.executionPrice, 6);
-  const effectiveMidRate =
-    params.instrumentCurrency === params.baseCurrency ? 1 : params.midFxRate;
+  const effectiveMidRate = params.instrumentCurrency === params.baseCurrency ? 1 : params.midFxRate;
   const notionalBaseAtMid = roundTo(notionalInstrument * effectiveMidRate, 4);
 
   const { effectiveRate, fxFeeBase } = calculateFxConversion({

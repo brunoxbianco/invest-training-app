@@ -1,0 +1,8 @@
+dist
+node_modules
+pnpm-lock.yaml
+apps/api/drizzle
+apps/api/data
+apps/desktop/src-tauri
+docs
+*.md

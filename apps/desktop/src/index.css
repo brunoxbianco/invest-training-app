@@ -1,4 +1,56 @@
-@import "tailwindcss";
+@import 'tailwindcss';
+
+/* Two looks share one set of tokens: "pro" (dark terminal) and "guide" (light). */
+:root,
+[data-ui='guide'] {
+  color-scheme: light;
+  --ui-bg: #f7f5f0;
+  --ui-surface: #ffffff;
+  --ui-line: #e6e1d6;
+  --ui-soft: #eeeae0;
+  --ui-fg: #242a2f;
+  --ui-dim: #666c73;
+  --ui-up: #1a7f5a;
+  --ui-down: #bd3f35;
+  --ui-acc: #2f5fd0;
+  --ui-acc-fg: #ffffff;
+  --ui-tip: #fdf3d7;
+  --ui-tip-line: #ecd994;
+  --ui-warn: #8a5a00;
+}
+
+[data-ui='pro'] {
+  color-scheme: dark;
+  --ui-bg: #0b0e14;
+  --ui-surface: #11151f;
+  --ui-line: #222938;
+  --ui-soft: #232b3b;
+  --ui-fg: #d7dce5;
+  --ui-dim: #8590a6;
+  --ui-up: #22ab94;
+  --ui-down: #f7525f;
+  --ui-acc: #22ab94;
+  --ui-acc-fg: #04120f;
+  --ui-tip: #2a2414;
+  --ui-tip-line: #5a4a1c;
+  --ui-warn: #f0b90b;
+}
+
+@theme inline {
+  --color-bg: var(--ui-bg);
+  --color-surface: var(--ui-surface);
+  --color-line: var(--ui-line);
+  --color-soft: var(--ui-soft);
+  --color-fg: var(--ui-fg);
+  --color-dim: var(--ui-dim);
+  --color-up: var(--ui-up);
+  --color-down: var(--ui-down);
+  --color-acc: var(--ui-acc);
+  --color-acc-fg: var(--ui-acc-fg);
+  --color-tip: var(--ui-tip);
+  --color-tip-line: var(--ui-tip-line);
+  --color-warn: var(--ui-warn);
+}
 
 @layer base {
   html,
@@ -6,5 +58,77 @@
   #root {
     height: 100%;
     margin: 0;
+  }
+
+  body {
+    background: var(--ui-bg);
+    color: var(--ui-fg);
+  }
+
+  button,
+  select,
+  summary {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: default;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ui-acc);
+    outline-offset: 1px;
+  }
+}
+
+@utility field {
+  width: 100%;
+  border: 1px solid var(--ui-line);
+  border-radius: 0.375rem;
+  background: var(--ui-bg);
+  color: var(--ui-fg);
+  padding: 0.45rem 0.65rem;
+}
+
+@utility btn-primary {
+  border-radius: 0.375rem;
+  background: var(--ui-acc);
+  color: var(--ui-acc-fg);
+  padding: 0.55rem 1rem;
+  font-weight: 600;
+  &:hover:not(:disabled) {
+    filter: brightness(1.1);
+  }
+  &:disabled {
+    opacity: 0.5;
+  }
+}
+
+@utility btn-ghost {
+  border-radius: 0.375rem;
+  border: 1px solid var(--ui-line);
+  padding: 0.35rem 0.75rem;
+  &:hover {
+    background: var(--ui-soft);
+  }
+}
+
+@utility card {
+  border: 1px solid var(--ui-line);
+  border-radius: 1rem;
+  background: var(--ui-surface);
+  padding: 1rem;
+}
+
+@utility chip {
+  border-radius: 0.375rem;
+  padding: 0.25rem 0.6rem;
+  color: var(--ui-dim);
+  &:hover {
+    color: var(--ui-fg);
+  }
+  &[aria-pressed='true'] {
+    background: var(--ui-soft);
+    color: var(--ui-fg);
   }
 }
