@@ -7,9 +7,7 @@
     "dashboard": "Portfel (Dashboard)",
     "market": "Rynek i Wykresy",
     "orders": "Zlecenia i Historia",
-    "settings": "Ustawienia",
-    "collapseSidebar": "Zwiń pasek boczny",
-    "expandSidebar": "Rozwiń pasek boczny"
+    "settings": "Ustawienia"
   },
   "marketStatus": {
     "exchange": "Giełda US (NYSE / NASDAQ)",
@@ -93,10 +91,10 @@
     "interfaceSection": "Interfejs i język",
     "languageLabel": "Język aplikacji",
     "languageDesc": "Polski z angielskimi terminami giełdowymi w nawiasach lub pełny angielski.",
-    "uiModeLabel": "Poziom interfejsu (UI Mode)",
-    "uiModeDesc": "Tryb Początkujący wyświetla podpowiedzi pojęć giełdowych; tryb Pro daje bardziej zwartą formę.",
-    "uiBeginner": "Początkujący (Beginner)",
-    "uiPro": "Średniozaawansowany (Pro)",
+    "uiModeLabel": "Wygląd interfejsu",
+    "uiModeDesc": "Przewodnik: prosty zakup krok po kroku i lekcje. Pro: terminal z wykresem i wszystkimi typami zleceń.",
+    "uiBeginner": "Przewodnik",
+    "uiPro": "Pro",
     "marketHoursSection": "Zasady sesji giełdowej i świeżość danych",
     "enforceMarketHoursLabel": "Wymuszaj godziny giełdy US (NYSE/NASDAQ 09:30-16:00 ET)",
     "enforceMarketHoursDesc": "Zlecenia złożone poza sesją czekają w kolejce (PENDING). Aktywny Anti-Stale-Price Guard blokuje realizację na starych cenach z poprzedniej sesji.",
@@ -180,5 +178,144 @@
     "ERR_SYMBOL_NOT_FOUND": "Nie znaleziono podanego symbolu.",
     "ERR_FX_RATE_UNAVAILABLE": "Nie udało się pobrać kursu walutowego (FX).",
     "ERR_INTERNAL_ERROR": "Wystąpił wewnętrzny błąd serwera."
-  }
+  },
+  "common": {
+    "loading": "Wczytywanie…"
+  },
+  "mode": {
+    "label": "Wygląd interfejsu",
+    "beginner": "Przewodnik",
+    "pro": "Pro"
+  },
+  "pro": {
+    "cash": "Gotówka",
+    "owned": "Posiadane",
+    "positions": "Pozycje",
+    "orders": "Zlecenia",
+    "history": "Historia",
+    "equity": "Kapitał"
+  },
+  "portfolio": {
+    "historyLabel": "Wartość portfela w czasie",
+    "historyEmpty": "Historia portfela dopiero się zbiera. Wykres pojawi się po kilku godzinach działania aplikacji."
+  },
+  "guide": {
+    "nav": {
+      "home": "Start",
+      "market": "Rynek",
+      "portfolio": "Mój portfel",
+      "learn": "Nauka"
+    },
+    "welcome": "Cześć! Tu uczysz się inwestować bez ryzyka.",
+    "intro": "Masz wirtualne pieniądze i prawdziwe ceny z giełdy w USA. Kupuj, sprzedawaj i sprawdzaj, co z tego wynika.",
+    "goMarket": "Przejdź do rynku",
+    "buy": "Kupuję",
+    "sell": "Sprzedaję",
+    "buyTitle": "Kup: {{name}}",
+    "sellTitle": "Sprzedaj: {{name}}",
+    "howMuch": "Za ile chcesz kupić?",
+    "howMany": "Ile akcji chcesz sprzedać?",
+    "shares": "szt.",
+    "approxShares": "To około {{count}} akcji. Masz {{cash}} wolnej gotówki.",
+    "youOwn": "Posiadasz {{count}} akcji.",
+    "when": "Kiedy?",
+    "timing": {
+      "BUY": {
+        "now": "Od razu",
+        "nowDesc": "po aktualnej cenie rynkowej",
+        "limit": "Gdy cena spadnie do…",
+        "limitDesc": "zlecenie z limitem, ważne do odwołania"
+      },
+      "SELL": {
+        "now": "Od razu",
+        "nowDesc": "po aktualnej cenie rynkowej",
+        "limit": "Gdy cena wzrośnie do…",
+        "limitDesc": "realizacja zysku (zlecenie z limitem)",
+        "stop": "Gdy cena spadnie do…",
+        "stopDesc": "ochrona przed stratą (stop-loss)"
+      }
+    },
+    "targetPrice": "Cena w USD",
+    "check": "Sprawdź",
+    "cost": "Zapłacisz około {{total}}, w tym opłaty {{fees}}.",
+    "proceeds": "Otrzymasz około {{total}}, po opłatach {{fees}}.",
+    "concentration": "Po zakupie sektor „{{sector}}” to będzie {{percent}}% portfela. Duży udział jednego sektora zwiększa ryzyko.",
+    "submitBuy": "Kup za {{total}}",
+    "submitSell": "Sprzedaj {{count}} szt.",
+    "virtual": "To wirtualne pieniądze. Nic nie ryzykujesz.",
+    "sinceYesterday": "{{change}} od wczoraj",
+    "ranges": {
+      "1D": "Dzień",
+      "1W": "Tydzień",
+      "1M": "Miesiąc",
+      "3M": "3 miesiące",
+      "1Y": "Rok",
+      "5Y": "5 lat"
+    },
+    "didYouKnow": "Czy wiesz, że…",
+    "readLesson": "Czytaj lekcję",
+    "browse": "Przeglądaj spółki i fundusze",
+    "worth": "Twój portfel jest wart",
+    "earned": "Zysk od startu: {{amount}} ({{percent}})",
+    "lost": "Strata od startu: {{amount}} ({{percent}})",
+    "holdings": "Co posiadasz",
+    "diversification": "Dywersyfikacja",
+    "cash": "Gotówka",
+    "other": "Inne",
+    "nextSteps": "Twoje następne kroki",
+    "steps": {
+      "firstBuy": "Pierwszy zakup",
+      "etf": "Kup fundusz ETF",
+      "limit": "Ustaw zlecenie z limitem",
+      "lesson": "Przeczytaj lekcję"
+    }
+  },
+  "lessons": [
+    {
+      "id": "etf",
+      "title": "Czym jest ETF",
+      "teaser": "Jednym zakupem możesz mieć udział w setkach firm naraz.",
+      "body": [
+        "ETF to fundusz notowany na giełdzie. Kupujesz go jak akcję, ale w środku jest cały koszyk spółek.",
+        "VOO i SPY naśladują indeks S&P 500, czyli około 500 największych firm w USA. Gdy jedna z nich ma kłopoty, reszta to amortyzuje."
+      ]
+    },
+    {
+      "id": "risk",
+      "title": "Dywersyfikacja i ryzyko",
+      "teaser": "Jeśli cały portfel to jedna branża, jedna zła wiadomość może uderzyć we wszystko.",
+      "body": [
+        "Dywersyfikacja to rozłożenie pieniędzy na różne firmy, branże i rodzaje aktywów.",
+        "Nie usuwa ryzyka spadków całego rynku, ale zmniejsza szkodę, którą może wyrządzić pojedyncza spółka."
+      ]
+    },
+    {
+      "id": "price",
+      "title": "Czy droga akcja jest droga",
+      "teaser": "Cena jednej akcji nie mówi, czy firma jest „droga”. Liczy się cena w stosunku do zysków.",
+      "body": [
+        "Akcja za 1000 USD może być tańsza niż akcja za 10 USD, bo firmy mają różną liczbę akcji i różne zyski.",
+        "Wskaźnik C/Z (cena do zysku) pokazuje, ile płacisz za jednego dolara rocznego zysku. Porównuj go między firmami z tej samej branży."
+      ]
+    },
+    {
+      "id": "orders",
+      "title": "Rodzaje zleceń",
+      "teaser": "Możesz ustalić cenę z góry i nie pilnować wykresu.",
+      "body": [
+        "Zlecenie rynkowe wykonuje się od razu po aktualnej cenie. Jest pewne, ale cena może się lekko różnić od tej, którą widzisz.",
+        "Zlecenie z limitem wykona się tylko po Twojej cenie lub lepszej. Może nie wykonać się wcale.",
+        "Stop-loss sprzedaje, gdy cena spadnie do wskazanego poziomu. Ogranicza stratę, ale przy gwałtownym spadku cena sprzedaży może być niższa."
+      ]
+    },
+    {
+      "id": "fx",
+      "title": "Ryzyko walutowe",
+      "teaser": "Możesz zarobić na akcji i stracić na kursie dolara.",
+      "body": [
+        "Akcje z USA kupujesz w dolarach. Jeśli Twój portfel jest w złotówkach, wynik zależy od ceny akcji i od kursu USD/PLN.",
+        "W tabeli pozycji widać oba składniki osobno."
+      ]
+    }
+  ]
 }

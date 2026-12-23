@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import Fastify, { type FastifyInstance } from 'fastify';
 import cors from '@fastify/cors';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq } from 'drizzle-orm';
 import {
   APP_ERROR_CODES,
   CreatePortfolioSchema,
@@ -15,7 +15,15 @@ import {
   type CurrencyCode,
 } from '@invest/shared';
 import { initDatabase, LOCAL_DEFAULT_USER_ID, type DatabaseContext } from './db/client.js';
-import { orders, portfolios, positions, trades, userSettings, watchlistItems } from './db/schema.js';
+import {
+  orders,
+  portfolioSnapshots,
+  portfolios,
+  positions,
+  trades,
+  userSettings,
+  watchlistItems,
+} from './db/schema.js';
 import type { MarketDataProvider } from './providers/market-data.interface.js';
 import { CompositeMarketDataService } from './providers/composite-market-data.service.js';
 import { DomainError, OrderEngine } from './engine/order-matcher.js';
@@ -101,9 +109,99 @@ export async function buildApp(options: BuildAppOptions): Promise<BuiltApp> {
 
   app.addHook('onClose', async () => {
     orderEngine.stopBackgroundLoop();
+    if (snapshotTimer) clearInterval(snapshotTimer);
     marketData.close?.();
     dbContext.close();
   });
+
+  /** Values a portfolio at current prices and records the result in its history. */
+  async function valuePortfolio(portfolio: typeof portfolios.$inferSelect) {
+    const rawPositions = await db
+      .select()
+      .from(positions)
+      .where(eq(positions.portfolioId, portfolio.id));
+
+    let pricesComplete = true;
+    const valuedPositions = await Promise.all(
+      rawPositions.map(async (pos) => {
+        const quote = await marketData.getQuote(pos.symbol);
+        const fx = await marketData.getFxRate(
+          pos.instrumentCurrency as CurrencyCode,
+          portfolio.baseCurrency as CurrencyCode,
+        );
+        if (!quote || !fx) pricesComplete = false;
+        const pnl = calculateUnrealizedPositionPnl({
+          quantity: pos.quantity,
+          avgEntryPrice: pos.avgEntryPrice,
+          avgEntryFxRate: pos.avgEntryFxRate,
+          currentPrice: quote?.price ?? pos.avgEntryPrice,
+          currentFxRate: fx?.rate ?? pos.avgEntryFxRate,
+        });
+
+        return {
+          symbol: pos.symbol,
+          costBasisBase: pnl.costBasisBase,
+          marketValueBase: pnl.marketValueBase,
+          unrealizedPnlBase: pnl.netPnlBase,
+        };
+      }),
+    );
+
+    const summary = calculatePortfolioSummary({
+      initialCash: portfolio.initialCash,
+      cashBalance: portfolio.cashBalance,
+      positions: valuedPositions,
+    });
+
+    // Never store a value based on the fallback to the purchase price
+    if (pricesComplete) {
+      await recordSnapshot(portfolio.id, summary);
+    }
+    return { summary };
+  }
+
+  /** Keeps at most one history point per hour: the latest value of that hour. */
+  async function recordSnapshot(
+    portfolioId: string,
+    summary: { totalEquity: number; cashBalance: number; positionsValue: number },
+  ) {
+    const recordedAt = new Date(options.nowProvider?.() ?? Date.now()).toISOString();
+    const hour = recordedAt.slice(0, 13);
+    await db
+      .insert(portfolioSnapshots)
+      .values({
+        id: `${portfolioId}:${hour}`,
+        portfolioId,
+        totalEquity: summary.totalEquity,
+        cashBalance: summary.cashBalance,
+        positionsValue: summary.positionsValue,
+        recordedAt,
+      })
+      .onConflictDoUpdate({
+        target: portfolioSnapshots.id,
+        set: {
+          totalEquity: summary.totalEquity,
+          cashBalance: summary.cashBalance,
+          positionsValue: summary.positionsValue,
+          recordedAt,
+        },
+      });
+  }
+
+  // Collect history even when nobody has the app open in a browser
+  let snapshotTimer: NodeJS.Timeout | null = null;
+  if (options.startOrderEngineLoop) {
+    snapshotTimer = setInterval(
+      () => {
+        void db
+          .select()
+          .from(portfolios)
+          .then((all) => Promise.all(all.map(valuePortfolio)))
+          .catch((err) => app.log.error(err));
+      },
+      15 * 60 * 1000,
+    );
+  }
 
   // --- Health & Market Data ---
 
@@ -426,47 +524,38 @@ export async function buildApp(options: BuildAppOptions): Promise<BuiltApp> {
       return reply.status(404).send({ code: APP_ERROR_CODES.PORTFOLIO_NOT_FOUND });
     }
 
-    const rawPositions = await db
-      .select()
-      .from(positions)
-      .where(eq(positions.portfolioId, portfolio.id));
-
-    const valuedPositions = await Promise.all(
-      rawPositions.map(async (pos) => {
-        const quote = await marketData.getQuote(pos.symbol);
-        const fx = await marketData.getFxRate(
-          pos.instrumentCurrency as CurrencyCode,
-          portfolio.baseCurrency as CurrencyCode,
-        );
-        const currentPrice = quote?.price ?? pos.avgEntryPrice;
-        const currentFxRate = fx?.rate ?? pos.avgEntryFxRate;
-        const pnl = calculateUnrealizedPositionPnl({
-          quantity: pos.quantity,
-          avgEntryPrice: pos.avgEntryPrice,
-          avgEntryFxRate: pos.avgEntryFxRate,
-          currentPrice,
-          currentFxRate,
-        });
-
-        return {
-          symbol: pos.symbol,
-          costBasisBase: pnl.costBasisBase,
-          marketValueBase: pnl.marketValueBase,
-          unrealizedPnlBase: pnl.netPnlBase,
-        };
-      }),
-    );
-
-    const summary = calculatePortfolioSummary({
-      initialCash: portfolio.initialCash,
-      cashBalance: portfolio.cashBalance,
-      positions: valuedPositions,
-    });
-
+    const { summary } = await valuePortfolio(portfolio);
     return {
       portfolio,
       ...summary,
     };
+  });
+
+  app.get<{ Params: { id: string } }>('/api/portfolios/:id/history', async (request, reply) => {
+    const [portfolio] = await db
+      .select()
+      .from(portfolios)
+      .where(
+        and(eq(portfolios.id, request.params.id), eq(portfolios.userId, LOCAL_DEFAULT_USER_ID)),
+      )
+      .limit(1);
+
+    if (!portfolio) {
+      return reply.status(404).send({ code: APP_ERROR_CODES.PORTFOLIO_NOT_FOUND });
+    }
+
+    await valuePortfolio(portfolio);
+    const snapshots = await db
+      .select()
+      .from(portfolioSnapshots)
+      .where(eq(portfolioSnapshots.portfolioId, portfolio.id))
+      .orderBy(asc(portfolioSnapshots.recordedAt));
+
+    // The history always starts with the cash the portfolio was opened with
+    return [
+      { recordedAt: portfolio.createdAt, totalEquity: portfolio.initialCash },
+      ...snapshots.map((s) => ({ recordedAt: s.recordedAt, totalEquity: s.totalEquity })),
+    ];
   });
 
   app.post('/api/engine/tick', async () => {

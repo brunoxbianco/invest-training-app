@@ -53,6 +53,11 @@ export interface PortfolioSummaryResponse extends PortfolioSummaryMetrics {
   portfolio: Portfolio;
 }
 
+export interface HistoryPoint {
+  recordedAt: string;
+  totalEquity: number;
+}
+
 export interface PlaceOrderResponse {
   filled: boolean;
   order: Order;
@@ -71,7 +76,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
     headers: {
-      'Content-Type': 'application/json',
+      ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
       ...(init?.headers ?? {}),
     },
   });
@@ -142,6 +147,8 @@ export const apiClient = {
     }),
   getPortfolioSummary: (id: string) =>
     request<PortfolioSummaryResponse>(`/api/portfolios/${encodeURIComponent(id)}/summary`),
+  getPortfolioHistory: (id: string) =>
+    request<HistoryPoint[]>(`/api/portfolios/${encodeURIComponent(id)}/history`),
   getPortfolioPositions: (id: string) =>
     request<EnrichedPosition[]>(`/api/portfolios/${encodeURIComponent(id)}/positions`),
   getPortfolioOrders: (id: string) =>

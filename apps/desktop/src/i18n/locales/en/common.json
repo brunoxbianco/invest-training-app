@@ -7,9 +7,7 @@
     "dashboard": "Dashboard",
     "market": "Market & Charts",
     "orders": "Orders & History",
-    "settings": "Settings",
-    "collapseSidebar": "Collapse sidebar",
-    "expandSidebar": "Expand sidebar"
+    "settings": "Settings"
   },
   "marketStatus": {
     "exchange": "US Market (NYSE / NASDAQ)",
@@ -93,10 +91,10 @@
     "interfaceSection": "Interface & Language",
     "languageLabel": "Application Language",
     "languageDesc": "Polish with English trading hints or 100% English.",
-    "uiModeLabel": "UI Mode",
-    "uiModeDesc": "Beginner mode displays educational tooltips; Pro mode uses a denser layout.",
-    "uiBeginner": "Beginner",
-    "uiPro": "Pro (Intermediate)",
+    "uiModeLabel": "Interface style",
+    "uiModeDesc": "Guide: step-by-step buying and lessons. Pro: terminal with charts and every order type.",
+    "uiBeginner": "Guide",
+    "uiPro": "Pro",
     "marketHoursSection": "Market Hours & Data Freshness",
     "enforceMarketHoursLabel": "Enforce US Market Hours (NYSE/NASDAQ 09:30-16:00 ET)",
     "enforceMarketHoursDesc": "Orders placed outside market hours stay PENDING. Anti-Stale-Price Guard prevents filling on stale prior-session prices.",
@@ -180,5 +178,144 @@
     "ERR_SYMBOL_NOT_FOUND": "Symbol not found.",
     "ERR_FX_RATE_UNAVAILABLE": "Unable to fetch FX exchange rate.",
     "ERR_INTERNAL_ERROR": "Internal server error."
-  }
+  },
+  "common": {
+    "loading": "Loading…"
+  },
+  "mode": {
+    "label": "Interface style",
+    "beginner": "Guide",
+    "pro": "Pro"
+  },
+  "pro": {
+    "cash": "Cash",
+    "owned": "Owned",
+    "positions": "Positions",
+    "orders": "Orders",
+    "history": "History",
+    "equity": "Equity"
+  },
+  "portfolio": {
+    "historyLabel": "Portfolio value over time",
+    "historyEmpty": "Portfolio history is still being collected. The chart appears after the app has run for a few hours."
+  },
+  "guide": {
+    "nav": {
+      "home": "Home",
+      "market": "Market",
+      "portfolio": "My portfolio",
+      "learn": "Learn"
+    },
+    "welcome": "Hi! Learn to invest here without risk.",
+    "intro": "You have virtual money and real prices from the US market. Buy, sell and see what happens.",
+    "goMarket": "Go to the market",
+    "buy": "Buy",
+    "sell": "Sell",
+    "buyTitle": "Buy: {{name}}",
+    "sellTitle": "Sell: {{name}}",
+    "howMuch": "How much money do you want to invest?",
+    "howMany": "How many shares do you want to sell?",
+    "shares": "shares",
+    "approxShares": "That is about {{count}} shares. You have {{cash}} available.",
+    "youOwn": "You own {{count}} shares.",
+    "when": "When?",
+    "timing": {
+      "BUY": {
+        "now": "Right away",
+        "nowDesc": "at the current market price",
+        "limit": "When the price falls to…",
+        "limitDesc": "limit order, good until cancelled"
+      },
+      "SELL": {
+        "now": "Right away",
+        "nowDesc": "at the current market price",
+        "limit": "When the price rises to…",
+        "limitDesc": "take profit (limit order)",
+        "stop": "When the price falls to…",
+        "stopDesc": "loss protection (stop-loss)"
+      }
+    },
+    "targetPrice": "Price in USD",
+    "check": "Check",
+    "cost": "You will pay about {{total}}, fees {{fees}} included.",
+    "proceeds": "You will receive about {{total}}, after {{fees}} in fees.",
+    "concentration": "After this purchase the “{{sector}}” sector will be {{percent}}% of your portfolio. A large share in one sector raises risk.",
+    "submitBuy": "Buy for {{total}}",
+    "submitSell": "Sell {{count}} shares",
+    "virtual": "This is virtual money. You risk nothing.",
+    "sinceYesterday": "{{change}} since yesterday",
+    "ranges": {
+      "1D": "Day",
+      "1W": "Week",
+      "1M": "Month",
+      "3M": "3 months",
+      "1Y": "Year",
+      "5Y": "5 years"
+    },
+    "didYouKnow": "Did you know…",
+    "readLesson": "Read the lesson",
+    "browse": "Browse companies and funds",
+    "worth": "Your portfolio is worth",
+    "earned": "Gain since start: {{amount}} ({{percent}})",
+    "lost": "Loss since start: {{amount}} ({{percent}})",
+    "holdings": "What you own",
+    "diversification": "Diversification",
+    "cash": "Cash",
+    "other": "Other",
+    "nextSteps": "Your next steps",
+    "steps": {
+      "firstBuy": "First purchase",
+      "etf": "Buy an ETF",
+      "limit": "Place a limit order",
+      "lesson": "Read a lesson"
+    }
+  },
+  "lessons": [
+    {
+      "id": "etf",
+      "title": "What is an ETF",
+      "teaser": "One purchase can give you a slice of hundreds of companies.",
+      "body": [
+        "An ETF is a fund traded on an exchange. You buy it like a share, but it holds a whole basket of companies.",
+        "VOO and SPY track the S&P 500, roughly the 500 largest US companies. When one struggles, the others cushion it."
+      ]
+    },
+    {
+      "id": "risk",
+      "title": "Diversification and risk",
+      "teaser": "If your whole portfolio is one industry, one piece of bad news can hit all of it.",
+      "body": [
+        "Diversification means spreading money across companies, industries and asset types.",
+        "It does not remove the risk of the whole market falling, but it limits the damage a single company can do."
+      ]
+    },
+    {
+      "id": "price",
+      "title": "Is a pricey share expensive",
+      "teaser": "The price of one share does not tell whether a company is expensive. Price relative to earnings does.",
+      "body": [
+        "A USD 1000 share can be cheaper than a USD 10 share, because companies differ in share count and earnings.",
+        "The P/E ratio shows what you pay for one dollar of yearly profit. Compare it between companies in the same industry."
+      ]
+    },
+    {
+      "id": "orders",
+      "title": "Order types",
+      "teaser": "You can set your price in advance and stop watching the chart.",
+      "body": [
+        "A market order executes at once at the current price. It is certain, but the price may differ slightly from the one you see.",
+        "A limit order executes only at your price or better. It may never execute.",
+        "A stop-loss sells when the price falls to your level. It limits the loss, but in a sharp drop the sale price can be lower."
+      ]
+    },
+    {
+      "id": "fx",
+      "title": "Currency risk",
+      "teaser": "You can gain on the share and lose on the dollar rate.",
+      "body": [
+        "You buy US shares in dollars. If your portfolio is in another currency, your result depends on the share price and the exchange rate.",
+        "The positions table shows both parts separately."
+      ]
+    }
+  ]
 }

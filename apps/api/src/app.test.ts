@@ -205,4 +205,13 @@ describe('API Server (Fastify + Drizzle SQLite)', () => {
     });
     expect(foreign.statusCode).toBe(403);
   });
+
+  it('returns portfolio history starting at the initial cash, one point per hour', async () => {
+    await ctx.app.inject('/api/portfolios/default-portfolio/summary');
+    const res = await ctx.app.inject('/api/portfolios/default-portfolio/history');
+    expect(res.statusCode).toBe(200);
+    const history = res.json();
+    expect(history).toHaveLength(2);
+    expect(history.map((p: { totalEquity: number }) => p.totalEquity)).toEqual([10_000, 10_000]);
+  });
 });

@@ -11,6 +11,11 @@ export function formatSignedCurrency(value: number, currency: string, language: 
   return `${prefix}${formatCurrency(value, currency, language)}`;
 }
 
+export function formatQuantity(value: number, language: string): string {
+  const locale = language === 'pl' ? 'pl-PL' : 'en-US';
+  return value.toLocaleString(locale, { maximumFractionDigits: 8 });
+}
+
 export function formatPercent(value: number): string {
   const prefix = value > 0 ? '+' : '';
   return `${prefix}${value.toFixed(2)}%`;

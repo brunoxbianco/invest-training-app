@@ -51,7 +51,7 @@ export function InfoTooltip({ title, content, align = 'right' }: InfoTooltipProp
         onFocus={openTooltip}
         onBlur={closeTooltip}
         aria-label={title ?? 'Info'}
-        className="flex h-4 w-4 items-center justify-center rounded-full border border-slate-600 bg-slate-900 text-[10px] font-bold text-slate-300 transition hover:border-emerald-500 hover:text-emerald-300 focus:border-emerald-500 focus:outline-none"
+        className="flex h-4 w-4 items-center justify-center rounded-full border border-line bg-surface text-[10px] font-bold text-dim transition hover:border-acc hover:text-acc"
       >
         i
       </button>
@@ -67,10 +67,10 @@ export function InfoTooltip({ title, content, align = 'right' }: InfoTooltipProp
               width: TOOLTIP_WIDTH,
               transform: coords.placeAbove ? 'translateY(-100%)' : undefined,
             }}
-            className="pointer-events-none z-[9999] rounded-lg border border-slate-700 bg-[#0b0f17] p-3 text-left text-xs leading-relaxed text-slate-200 shadow-2xl"
+            className="pointer-events-none z-[9999] rounded-lg border border-line bg-surface p-3 text-left text-xs leading-relaxed text-fg shadow-2xl"
           >
-            {title && <div className="mb-1 font-semibold text-emerald-400">{title}</div>}
-            <p className="text-slate-300">{content}</p>
+            {title && <div className="mb-1 font-semibold text-acc">{title}</div>}
+            <p className="text-dim">{content}</p>
           </div>,
           document.body,
         )}
