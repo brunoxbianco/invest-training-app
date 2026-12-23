@@ -4,7 +4,6 @@ import { Check } from 'lucide-react';
 import type { UpdateSettingsInput, UserSettings } from '@invest/shared';
 import type { AppData } from '../hooks/useAppData';
 
-
 interface NumberSettingProps {
   value: number;
   max: number;
@@ -85,7 +84,7 @@ export function SettingsPage({ app }: { app: AppData }) {
           {t('settings.interfaceSection')}
         </h3>
 
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
           <div>
             <div className="text-sm font-medium text-fg">{t('settings.languageLabel')}</div>
             <div className="text-xs text-dim">{t('settings.languageDesc')}</div>
@@ -100,7 +99,7 @@ export function SettingsPage({ app }: { app: AppData }) {
           </select>
         </div>
 
-        <div className="flex items-center justify-between gap-4 border-t border-line pt-4">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4 border-t border-line pt-4">
           <div>
             <div className="text-sm font-medium text-fg">{t('settings.uiModeLabel')}</div>
             <div className="text-xs text-dim">{t('settings.uiModeDesc')}</div>
@@ -162,9 +161,7 @@ export function SettingsPage({ app }: { app: AppData }) {
 
         <label className="flex cursor-pointer items-start justify-between gap-4">
           <div>
-            <div className="text-sm font-medium text-fg">
-              {t('settings.allowFractionalLabel')}
-            </div>
+            <div className="text-sm font-medium text-fg">{t('settings.allowFractionalLabel')}</div>
             <div className="text-xs text-dim">{t('settings.allowFractionalDesc')}</div>
           </div>
           <input
@@ -193,9 +190,7 @@ export function SettingsPage({ app }: { app: AppData }) {
         {local.enableCommissions && (
           <div className="grid grid-cols-2 gap-4 pt-1">
             <div>
-              <label className="block text-xs text-dim">
-                {t('settings.commissionFlatLabel')}
-              </label>
+              <label className="block text-xs text-dim">{t('settings.commissionFlatLabel')}</label>
               <NumberSetting
                 value={local.commissionFlatBase}
                 max={1000}
@@ -219,7 +214,7 @@ export function SettingsPage({ app }: { app: AppData }) {
           </div>
         )}
 
-        <div className="flex items-center justify-between gap-4 border-t border-line pt-4">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4 border-t border-line pt-4">
           <div>
             <div className="text-sm font-medium text-fg">{t('settings.fxSpreadLabel')}</div>
             <div className="text-xs text-dim">{t('settings.fxSpreadDesc')}</div>

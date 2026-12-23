@@ -37,7 +37,7 @@ export function LanguageButton({ app }: { app: AppData }) {
     <button
       type="button"
       onClick={() => void app.updateSettings({ language: next })}
-      className="btn-ghost flex items-center gap-1.5 text-xs font-medium"
+      className="btn-ghost flex items-center gap-1.5 whitespace-nowrap text-xs font-medium"
     >
       <Globe className="h-3.5 w-3.5" />
       {i18n.language.toUpperCase()} → {next.toUpperCase()}

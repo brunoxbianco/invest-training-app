@@ -13,16 +13,30 @@
     "build": "pnpm -r build",
     "test": "pnpm --filter @invest/shared build && pnpm -r test",
     "typecheck": "pnpm --filter @invest/shared build && pnpm -r typecheck",
-    "clean": "pnpm -r clean"
+    "clean": "pnpm -r clean",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.1",
+    "prettier": "^3.10.3",
     "rimraf": "^6.0.1",
     "typescript": "^5.8.2",
+    "typescript-eslint": "^8.77.0",
     "vitest": "^4.1.12"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
       "esbuild"
-    ]
-  }
+    ],
+    "overrides": {
+      "@esbuild-kit/core-utils>esbuild": "^0.25.0"
+    }
+  },
+  "type": "module"
 }

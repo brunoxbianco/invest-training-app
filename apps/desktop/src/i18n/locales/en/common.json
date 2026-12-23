@@ -197,7 +197,11 @@
   },
   "portfolio": {
     "historyLabel": "Portfolio value over time",
-    "historyEmpty": "Portfolio history is still being collected. The chart appears after the app has run for a few hours."
+    "historyEmpty": "Portfolio history is still being collected. The chart appears after the app has run for a few hours.",
+    "legendPortfolio": "Your portfolio",
+    "legendBenchmark": "S&P 500 (SPY, without dividends)",
+    "aheadOfBenchmark": "{{points}} pp ahead of the S&P 500",
+    "behindBenchmark": "{{points}} pp behind the S&P 500"
   },
   "guide": {
     "nav": {
@@ -268,7 +272,8 @@
       "etf": "Buy an ETF",
       "limit": "Place a limit order",
       "lesson": "Read a lesson"
-    }
+    },
+    "candleHint": "One candle is one period: the thick body spans the opening and closing price, the thin lines show the high and low. Green means the price rose, red that it fell."
   },
   "lessons": [
     {

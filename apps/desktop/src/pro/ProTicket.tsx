@@ -34,6 +34,8 @@ export function ProTicket({ app, symbol, quote, fxRate }: ProTicketProps) {
     if (!quote) return;
     setLimit(quote.price.toFixed(2));
     setStop((quote.price * (side === 'BUY' ? 1.05 : 0.95)).toFixed(2));
+    // `quote` itself is left out: every tick would overwrite what the user typed
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [symbol, side, hasQuote]);
 
   if (!portfolio || !settings) return null;
@@ -123,7 +125,11 @@ export function ProTicket({ app, symbol, quote, fxRate }: ProTicketProps) {
             aria-pressed={side === s}
             onClick={() => setSide(s)}
             className={`rounded py-2.5 font-semibold ${
-              side !== s ? 'bg-soft text-dim' : s === 'BUY' ? 'bg-up text-acc-fg' : 'bg-down text-white'
+              side !== s
+                ? 'bg-soft text-dim'
+                : s === 'BUY'
+                  ? 'bg-up text-acc-fg'
+                  : 'bg-down text-white'
             }`}
           >
             {t(s === 'BUY' ? 'market.buy' : 'market.sell')}
@@ -162,7 +168,12 @@ export function ProTicket({ app, symbol, quote, fxRate }: ProTicketProps) {
       </label>
       <div className="flex gap-1 text-xs">
         {[0.1, 0.25, 0.5, 1].map((p) => (
-          <button key={p} type="button" onClick={() => applyPercent(p)} className="chip border border-line">
+          <button
+            key={p}
+            type="button"
+            onClick={() => applyPercent(p)}
+            className="chip border border-line"
+          >
             {p === 1 ? 'Max' : `${p * 100}%`}
           </button>
         ))}

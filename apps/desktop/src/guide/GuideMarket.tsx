@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Star } from 'lucide-react';
-import { PriceChart } from '../components/PriceChart';
+import { PriceChart, type ChartMode } from '../components/PriceChart';
 import { SymbolSearch } from '../components/SymbolSearch';
 import { US_MARKET_CATALOG } from '../data/us-catalog';
 import type { AppData } from '../hooks/useAppData';
@@ -10,6 +10,7 @@ import { formatCurrency } from '../utils/format';
 import { BuyPanel } from './BuyPanel';
 import { useLessons } from './lessons';
 
+const CHART_MODE_KEY = 'invest.guideChartMode';
 const ITEMS = US_MARKET_CATALOG.flatMap((c) => c.items.map((item) => ({ ...item, sector: c.id })));
 
 export function GuideMarket({
@@ -23,6 +24,13 @@ export function GuideMarket({
 }) {
   const { t, i18n } = useTranslation();
   const [timeframe, setTimeframe] = useState<TimeframeId>('3M');
+  const [chartMode, setChartMode] = useState<ChartMode>(() =>
+    localStorage.getItem(CHART_MODE_KEY) === 'candles' ? 'candles' : 'area',
+  );
+  const selectChartMode = (next: ChartMode) => {
+    setChartMode(next);
+    localStorage.setItem(CHART_MODE_KEY, next);
+  };
   const { chartKey, quote, candles, fxRate } = useMarket(
     symbol,
     app.portfolio?.baseCurrency ?? 'USD',
@@ -41,19 +49,19 @@ export function GuideMarket({
         <SymbolSearch onSelect={onSelect} />
       </div>
       <div className="flex flex-wrap gap-2 text-sm">
-        {[...new Set([...app.watchlist.map((w) => w.symbol), 'VOO', 'SPY', 'AAPL', 'MSFT', 'KO'])].map(
-          (s) => (
-            <button
-              key={s}
-              type="button"
-              aria-pressed={s === symbol}
-              onClick={() => onSelect(s)}
-              className="rounded-full border border-line bg-surface px-3 py-1 aria-pressed:border-acc aria-pressed:text-acc"
-            >
-              {s}
-            </button>
-          ),
-        )}
+        {[
+          ...new Set([...app.watchlist.map((w) => w.symbol), 'VOO', 'SPY', 'AAPL', 'MSFT', 'KO']),
+        ].map((s) => (
+          <button
+            key={s}
+            type="button"
+            aria-pressed={s === symbol}
+            onClick={() => onSelect(s)}
+            className="rounded-full border border-line bg-surface px-3 py-1 aria-pressed:border-acc aria-pressed:text-acc"
+          >
+            {s}
+          </button>
+        ))}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_390px]">
@@ -74,7 +82,9 @@ export function GuideMarket({
                   </button>
                 </h2>
                 {item && (
-                  <div className="text-sm text-dim">{t(`market.catalogCategories.${item.sector}`)}</div>
+                  <div className="text-sm text-dim">
+                    {t(`market.catalogCategories.${item.sector}`)}
+                  </div>
                 )}
               </div>
               {quote ? (
@@ -99,7 +109,7 @@ export function GuideMarket({
                   chartKey={chartKey}
                   candles={candles}
                   liveQuote={quote}
-                  mode="area"
+                  mode={chartMode}
                   showVolume={false}
                 />
               ) : (
@@ -108,19 +118,37 @@ export function GuideMarket({
                 </p>
               )}
             </div>
-            <div className="flex flex-wrap gap-1 text-sm">
-              {TIMEFRAMES.map((tf) => (
-                <button
-                  key={tf.id}
-                  type="button"
-                  aria-pressed={timeframe === tf.id}
-                  onClick={() => setTimeframe(tf.id)}
-                  className="chip"
-                >
-                  {t(`guide.ranges.${tf.id}`)}
-                </button>
-              ))}
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <div className="flex flex-wrap gap-1">
+                {TIMEFRAMES.map((tf) => (
+                  <button
+                    key={tf.id}
+                    type="button"
+                    aria-pressed={timeframe === tf.id}
+                    onClick={() => setTimeframe(tf.id)}
+                    className="chip"
+                  >
+                    {t(`guide.ranges.${tf.id}`)}
+                  </button>
+                ))}
+              </div>
+              <div className="flex gap-1">
+                {(['area', 'candles'] as const).map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    aria-pressed={chartMode === option}
+                    onClick={() => selectChartMode(option)}
+                    className="chip"
+                  >
+                    {t(option === 'area' ? 'market.line' : 'market.candles')}
+                  </button>
+                ))}
+              </div>
             </div>
+            {chartMode === 'candles' && (
+              <p className="mt-2 text-sm text-dim">{t('guide.candleHint')}</p>
+            )}
           </section>
 
           {lesson && (

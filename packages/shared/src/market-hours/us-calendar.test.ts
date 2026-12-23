@@ -157,4 +157,3 @@ describe("New Year's Day on a weekend", () => {
     expect(isUsTradingDay(2034, 1, 2)).toBe(false);
   });
 });
-

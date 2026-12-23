@@ -1,7 +1,13 @@
 import { useTranslation } from 'react-i18next';
 import { Briefcase, CandlestickChart, ListOrdered, Settings } from 'lucide-react';
 import { apiClient } from '../api/client';
-import { LanguageButton, MarketStatusText, ModeSwitch, OfflineBanner, PortfolioPicker } from '../components/controls';
+import {
+  LanguageButton,
+  MarketStatusText,
+  ModeSwitch,
+  OfflineBanner,
+  PortfolioPicker,
+} from '../components/controls';
 import { OrdersTable, TradesTable } from '../components/tables';
 import type { AppData } from '../hooks/useAppData';
 import type { useHashRoute, View } from '../hooks/useHashRoute';
@@ -28,14 +34,20 @@ export function ProShell({ app, route }: { app: AppData; route: ReturnType<typeo
       <OfflineBanner app={app} />
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface px-3 py-1.5">
         <div className="flex items-center gap-4">
-          <b className="text-sm">{t('app.name')}</b>
+          <b className="whitespace-nowrap text-sm">{t('app.name')}</b>
           <MarketStatusText status={app.marketStatus} />
         </div>
         <div className="flex items-center gap-3">
           {app.summary && (
             <span className="tabular-nums">
               <span className="text-dim">{t('pro.equity')} </span>
-              <b>{formatCurrency(app.summary.totalEquity, app.portfolio?.baseCurrency ?? 'USD', i18n.language)}</b>
+              <b>
+                {formatCurrency(
+                  app.summary.totalEquity,
+                  app.portfolio?.baseCurrency ?? 'USD',
+                  i18n.language,
+                )}
+              </b>
             </span>
           )}
           <ModeSwitch app={app} />
@@ -79,7 +91,7 @@ export function ProShell({ app, route }: { app: AppData; route: ReturnType<typeo
             </div>
           )}
           {view === 'settings' && (
-            <div className="h-full overflow-y-auto p-6 text-sm">
+            <div className="h-full overflow-y-auto p-3 text-sm sm:p-6">
               <SettingsPage app={app} />
             </div>
           )}

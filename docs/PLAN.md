@@ -7,18 +7,19 @@ Stan na 2026-12-23. Priorytet: aplikacja działająca w przeglądarce. Okno naty
 - Konto wirtualne, wiele portfeli w USD / PLN / EUR / GBP, P&L z podziałem na akcje i walutę.
 - Zlecenia MARKET / LIMIT / STOP / STOP_LIMIT, prowizje, spread walutowy, ułamki akcji.
 - Kalendarz sesji USA i blokada wykonania po nieaktualnej cenie.
-- Wykres świecowy / liniowy, wyszukiwarka, obserwowane, katalog spółek, PL / EN.
-- Testy: 45.
+- Porównanie portfela z S&P 500 (SPY).
+- Wykres świecowy / liniowy (w obu widokach), wyszukiwarka, obserwowane, katalog spółek, PL / EN.
+- Testy: 53. ESLint, Prettier, CI, migracje bazy.
 
 ## Etap 1: poprawność silnika (zrobione)
 
 Naprawione i pokryte testami: podwójne wykonanie zlecenia, rezerwacja gotówki pod otwarte zlecenia kupna, wygasanie `DAY`, pamiętanie stopu w `STOP_LIMIT`, Nowy Rok w kalendarzu, CORS (w tym zablokowane w przeglądarce `PATCH` i `DELETE`), zmiana dnia z WebSocketu Finnhub.
 
-## Etap 2: porządki techniczne
+## Etap 2: porządki techniczne (zrobione)
 
-- ESLint + Prettier, CI na GitHubie (typecheck, test, build).
-- Migracje bazy (drizzle-kit). Na razie jedną nową kolumnę dodaje `addColumnIfMissing` w `apps/api/src/db/client.ts`.
-- README: opis mówi nadal o aplikacji desktopowej pod Windows.
+ESLint + Prettier (`pnpm lint`, `pnpm format`), CI w `.github/workflows/ci.yml` (ruszy po wypchnięciu na GitHub, przy pull requeście i pushu do `main`), migracje drizzle-kit (`apps/api/drizzle`), README.
+
+Drobne: paczka JS ma ok. 630 kB i Vite o tym ostrzega; można ją podzielić, gdy zacznie przeszkadzać.
 
 ## Etap 3: przebudowa GUI (pierwsza wersja gotowa, gałąź `gui-redesign`)
 
@@ -27,15 +28,16 @@ Dwa wyglądy przełączane w nagłówku (ustawienie „wygląd interfejsu”): *
 Do zrobienia:
 
 - Poprawki po Twoim przeglądzie obu widoków.
-- Widok Pro na telefonie (nie był sprawdzany).
-- Testy komponentów; dziś testowane są tylko obliczenia (`lib/trading.ts`).
-- Porównanie z S&P 500 na wykresie portfela.
+- Więcej testów komponentów (są dla panelu zakupu i wykresu historii).
+
+## Zaprojektowane, czeka na decyzję
+
+Realizacja zleceń po prawdziwych cenach, gdy aplikacja była wyłączona: [OFFLINE-ORDERS.md](OFFLINE-ORDERS.md).
 
 ## Etap 4: nowe funkcje (do wyboru)
 
 | Funkcja | Po co | Nakład |
 |---|---|---|
-| Porównanie z benchmarkiem (SPY) | czy bijesz rynek | mały |
 | Dziennik transakcji: uzasadnienie zakupu (pole `notes` już jest) | nauka na decyzjach | mały |
 | Wskaźniki na wykresie (SMA, EMA, RSI) | analiza | średni |
 | Alerty cenowe | wygoda | średni |
@@ -50,6 +52,4 @@ Do zrobienia:
 
 ## Decyzje do podjęcia
 
-- Kierunek wyglądu: terminal w stylu TradingView (jak teraz) czy prostszy, edukacyjny?
-- Czy interfejs ma działać na telefonie?
 - Które funkcje z etapu 4 są najważniejsze?

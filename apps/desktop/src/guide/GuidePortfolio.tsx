@@ -7,7 +7,13 @@ import { sectorExposure } from '../lib/trading';
 import { formatCurrency, formatPercent } from '../utils/format';
 import { NextSteps } from './NextSteps';
 
-export function GuidePortfolio({ app, onOpen }: { app: AppData; onOpen: (symbol: string) => void }) {
+export function GuidePortfolio({
+  app,
+  onOpen,
+}: {
+  app: AppData;
+  onOpen: (symbol: string) => void;
+}) {
   const { t, i18n } = useTranslation();
   const base = app.portfolio?.baseCurrency ?? 'USD';
   const money = (v: number) => formatCurrency(v, base, i18n.language);

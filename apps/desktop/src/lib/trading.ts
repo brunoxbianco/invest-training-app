@@ -67,7 +67,9 @@ export function sectorExposure(
     const sector = sectorOf(p.symbol);
     totals.set(sector, (totals.get(sector) ?? 0) + p.marketValueBase);
   }
-  return [...totals].map(([sector, value]) => ({ sector, value })).sort((a, b) => b.value - a.value);
+  return [...totals]
+    .map(([sector, value]) => ({ sector, value }))
+    .sort((a, b) => b.value - a.value);
 }
 
 /** Simple moving average; the result starts at index `period - 1` of the input. */

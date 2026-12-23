@@ -72,7 +72,11 @@ export function BuyPanel({ app, symbol, name, quote, fxRate }: BuyPanelProps) {
   const held = sectorExposure(app.positions).find((e) => e.sector === sector)?.value ?? 0;
   const share = equity > 0 ? Math.round(((held + total) / equity) * 100) : 0;
   const concentrated =
-    side === 'BUY' && total > 0 && sector !== 'etfs' && sector !== 'other' && share > SECTOR_WARNING_PERCENT;
+    side === 'BUY' &&
+    total > 0 &&
+    sector !== 'etfs' &&
+    sector !== 'other' &&
+    share > SECTOR_WARNING_PERCENT;
 
   const options: Timing[] = side === 'BUY' ? ['now', 'limit'] : ['now', 'limit', 'stop'];
 
@@ -144,7 +148,10 @@ export function BuyPanel({ app, symbol, name, quote, fxRate }: BuyPanelProps) {
       </label>
       <p className="m-0 text-sm text-dim">
         {side === 'BUY'
-          ? t('guide.approxShares', { count: formatQuantity(quantity, i18n.language), cash: money(portfolio.cashBalance) })
+          ? t('guide.approxShares', {
+              count: formatQuantity(quantity, i18n.language),
+              cash: money(portfolio.cashBalance),
+            })
           : t('guide.youOwn', { count: formatQuantity(owned, i18n.language) })}
       </p>
 
@@ -158,7 +165,9 @@ export function BuyPanel({ app, symbol, name, quote, fxRate }: BuyPanelProps) {
         >
           <span>
             <b>{t(`guide.timing.${side}.${option}`)}</b>
-            <span className="block text-sm text-dim">{t(`guide.timing.${side}.${option}Desc`)}</span>
+            <span className="block text-sm text-dim">
+              {t(`guide.timing.${side}.${option}Desc`)}
+            </span>
           </span>
           <input
             type="radio"

@@ -11,7 +11,13 @@ import { Learn } from './Learn';
 
 const NAV = ['home', 'market', 'portfolio', 'learn'] as const;
 
-export function GuideShell({ app, route }: { app: AppData; route: ReturnType<typeof useHashRoute> }) {
+export function GuideShell({
+  app,
+  route,
+}: {
+  app: AppData;
+  route: ReturnType<typeof useHashRoute>;
+}) {
   const { t } = useTranslation();
   // The guide keeps orders on the portfolio screen
   const view: View = route.view === 'orders' ? 'portfolio' : route.view;
@@ -39,7 +45,12 @@ export function GuideShell({ app, route }: { app: AppData; route: ReturnType<typ
         <div className="flex items-center gap-3">
           <ModeSwitch app={app} />
           <LanguageButton app={app} />
-          <a href="#/settings" title={t('nav.settings')} aria-label={t('nav.settings')} className="text-dim">
+          <a
+            href="#/settings"
+            title={t('nav.settings')}
+            aria-label={t('nav.settings')}
+            className="text-dim"
+          >
             <Settings className="h-5 w-5" />
           </a>
         </div>

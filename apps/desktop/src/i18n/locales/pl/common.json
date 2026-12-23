@@ -197,7 +197,11 @@
   },
   "portfolio": {
     "historyLabel": "Wartość portfela w czasie",
-    "historyEmpty": "Historia portfela dopiero się zbiera. Wykres pojawi się po kilku godzinach działania aplikacji."
+    "historyEmpty": "Historia portfela dopiero się zbiera. Wykres pojawi się po kilku godzinach działania aplikacji.",
+    "legendPortfolio": "Twój portfel",
+    "legendBenchmark": "S&P 500 (SPY, bez dywidend)",
+    "aheadOfBenchmark": "o {{points}} pp lepiej niż S&P 500",
+    "behindBenchmark": "o {{points}} pp gorzej niż S&P 500"
   },
   "guide": {
     "nav": {
@@ -268,7 +272,8 @@
       "etf": "Kup fundusz ETF",
       "limit": "Ustaw zlecenie z limitem",
       "lesson": "Przeczytaj lekcję"
-    }
+    },
+    "candleHint": "Jedna świeca to jeden okres: gruby słupek łączy cenę otwarcia i zamknięcia, cienkie kreski pokazują najwyższą i najniższą. Zielona oznacza wzrost, czerwona spadek."
   },
   "lessons": [
     {

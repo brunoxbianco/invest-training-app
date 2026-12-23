@@ -56,6 +56,8 @@ export interface PortfolioSummaryResponse extends PortfolioSummaryMetrics {
 export interface HistoryPoint {
   recordedAt: string;
   totalEquity: number;
+  /** The initial cash invested in S&P 500 (SPY) instead; missing without market data */
+  benchmarkEquity?: number;
 }
 
 export interface PlaceOrderResponse {

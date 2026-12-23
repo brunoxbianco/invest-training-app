@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 /* Two looks share one set of tokens: "pro" (dark terminal) and "guide" (light). */
 :root,

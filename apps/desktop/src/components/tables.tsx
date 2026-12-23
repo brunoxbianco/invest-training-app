@@ -32,7 +32,13 @@ const Empty = ({ text }: { text: string }) => (
   <p className="px-3 py-6 text-center text-sm text-dim">{text}</p>
 );
 
-export function PositionsTable({ app, onOpen }: { app: AppData; onOpen: (symbol: string) => void }) {
+export function PositionsTable({
+  app,
+  onOpen,
+}: {
+  app: AppData;
+  onOpen: (symbol: string) => void;
+}) {
   const { t, i18n } = useTranslation();
   const base = app.portfolio?.baseCurrency ?? 'USD';
   const fx = base !== 'USD';

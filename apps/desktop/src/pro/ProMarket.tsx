@@ -69,10 +69,20 @@ function Watchlist({
   return (
     <div className="flex h-full flex-col">
       <div className="flex gap-1 border-b border-line p-1.5">
-        <button type="button" aria-pressed={tab === 'watch'} onClick={() => setTab('watch')} className="chip">
+        <button
+          type="button"
+          aria-pressed={tab === 'watch'}
+          onClick={() => setTab('watch')}
+          className="chip"
+        >
           {t('market.watchlistTab')} ({symbols.length})
         </button>
-        <button type="button" aria-pressed={tab === 'catalog'} onClick={() => setTab('catalog')} className="chip">
+        <button
+          type="button"
+          aria-pressed={tab === 'catalog'}
+          onClick={() => setTab('catalog')}
+          className="chip"
+        >
           {t('market.catalogTab')}
         </button>
       </div>
@@ -82,7 +92,13 @@ function Watchlist({
             <p className="p-3 text-dim">{t('market.emptyWatchlist')}</p>
           ) : (
             symbols.map((s) => (
-              <WatchRow key={s} symbol={s} quote={quotes[s]} active={s === symbol} onSelect={() => onSelect(s)} />
+              <WatchRow
+                key={s}
+                symbol={s}
+                quote={quotes[s]}
+                active={s === symbol}
+                onSelect={() => onSelect(s)}
+              />
             ))
           )
         ) : (
@@ -186,7 +202,9 @@ export function ProMarket({
           <div className="flex flex-wrap items-center justify-between gap-2 bg-surface px-2 py-1">
             <div className="flex">
               {TIMEFRAMES.map((tf) => (
-                <span key={tf.id}>{toggle(tf.id, timeframe === tf.id, () => setTimeframe(tf.id))}</span>
+                <span key={tf.id}>
+                  {toggle(tf.id, timeframe === tf.id, () => setTimeframe(tf.id))}
+                </span>
               ))}
             </div>
             <div className="flex items-center">
@@ -225,8 +243,14 @@ export function ProMarket({
           </div>
           <div className="flex min-h-48 flex-col border-t border-line bg-surface md:flex-[2]">
             <div className="flex gap-1 p-1.5">
-              {toggle(`${t('pro.positions')} (${app.positions.length})`, panel === 'positions', () => setPanel('positions'))}
-              {toggle(`${t('pro.orders')} (${openCount})`, panel === 'orders', () => setPanel('orders'))}
+              {toggle(
+                `${t('pro.positions')} (${app.positions.length})`,
+                panel === 'positions',
+                () => setPanel('positions'),
+              )}
+              {toggle(`${t('pro.orders')} (${openCount})`, panel === 'orders', () =>
+                setPanel('orders'),
+              )}
               {toggle(t('pro.history'), panel === 'trades', () => setPanel('trades'))}
             </div>
             <div className="min-h-0 flex-1 overflow-auto">
@@ -238,7 +262,13 @@ export function ProMarket({
         </div>
 
         <aside className="shrink-0 border-l border-line bg-surface md:w-80 md:overflow-y-auto">
-          <ProTicket key={app.portfolio?.id} app={app} symbol={symbol} quote={quote} fxRate={fxRate} />
+          <ProTicket
+            key={app.portfolio?.id}
+            app={app}
+            symbol={symbol}
+            quote={quote}
+            fxRate={fxRate}
+          />
           <div className="border-t border-line xl:hidden">
             <div className="h-72">
               <Watchlist app={app} symbol={symbol} onSelect={onSelect} />

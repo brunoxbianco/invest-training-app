@@ -27,6 +27,7 @@ import {
 import type { MarketDataProvider } from './providers/market-data.interface.js';
 import { CompositeMarketDataService } from './providers/composite-market-data.service.js';
 import { DomainError, OrderEngine } from './engine/order-matcher.js';
+import { createBenchmark } from './benchmark.js';
 
 export interface BuildAppOptions {
   databasePath: string;
@@ -79,6 +80,8 @@ export async function buildApp(options: BuildAppOptions): Promise<BuiltApp> {
   if (options.startOrderEngineLoop) {
     orderEngine.startBackgroundLoop(5000);
   }
+
+  const addBenchmark = createBenchmark(marketData, options.nowProvider ?? Date.now);
 
   const app = Fastify({
     logger: options.logger ?? false,
@@ -268,10 +271,7 @@ export async function buildApp(options: BuildAppOptions): Promise<BuiltApp> {
   // --- Watchlist ---
 
   app.get('/api/watchlist', async () => {
-    return db
-      .select()
-      .from(watchlistItems)
-      .where(eq(watchlistItems.userId, LOCAL_DEFAULT_USER_ID));
+    return db.select().from(watchlistItems).where(eq(watchlistItems.userId, LOCAL_DEFAULT_USER_ID));
   });
 
   app.post<{ Body: { symbol?: string } }>('/api/watchlist', async (request, reply) => {
@@ -351,10 +351,7 @@ export async function buildApp(options: BuildAppOptions): Promise<BuiltApp> {
   // --- Portfolios (multi-currency, user-scoped) ---
 
   app.get('/api/portfolios', async () => {
-    return db
-      .select()
-      .from(portfolios)
-      .where(eq(portfolios.userId, LOCAL_DEFAULT_USER_ID));
+    return db.select().from(portfolios).where(eq(portfolios.userId, LOCAL_DEFAULT_USER_ID));
   });
 
   app.post('/api/portfolios', async (request, reply) => {
@@ -552,10 +549,13 @@ export async function buildApp(options: BuildAppOptions): Promise<BuiltApp> {
       .orderBy(asc(portfolioSnapshots.recordedAt));
 
     // The history always starts with the cash the portfolio was opened with
-    return [
-      { recordedAt: portfolio.createdAt, totalEquity: portfolio.initialCash },
-      ...snapshots.map((s) => ({ recordedAt: s.recordedAt, totalEquity: s.totalEquity })),
-    ];
+    return addBenchmark(
+      [
+        { recordedAt: portfolio.createdAt, totalEquity: portfolio.initialCash },
+        ...snapshots.map((s) => ({ recordedAt: s.recordedAt, totalEquity: s.totalEquity })),
+      ],
+      portfolio.baseCurrency as CurrencyCode,
+    );
   });
 
   app.post('/api/engine/tick', async () => {
