@@ -31,6 +31,8 @@ export class FinnhubProvider {
   private ws: WebSocket | null = null;
   private readonly subscribedSymbols = new Set<string>();
   private readonly liveQuotes = new Map<string, Quote>();
+  /** Known only from REST; trade ticks do not carry it */
+  private readonly previousCloses = new Map<string, number>();
   private reconnectTimer: NodeJS.Timeout | null = null;
   private closed = false;
 
@@ -112,6 +114,8 @@ export class FinnhubProvider {
       isLive: true,
     };
 
+    this.previousCloses.set(normalized, previousClose);
+
     // Seed previousClose in live map if WS hasn't received a fresher tick
     const existing = this.liveQuotes.get(normalized);
     if (!existing || existing.quoteTimestamp < quote.quoteTimestamp) {
@@ -147,8 +151,11 @@ export class FinnhubProvider {
             continue;
           }
           const symbol = tick.s.toUpperCase();
-          const prev = this.liveQuotes.get(symbol);
-          const previousClose = prev?.previousClose ?? tick.p;
+          const previousClose = this.previousCloses.get(symbol);
+          if (previousClose === undefined) {
+            // Without it the daily change would show as 0.00; the REST quote comes first
+            continue;
+          }
           const change = tick.p - previousClose;
           const changePercent = previousClose > 0 ? (change / previousClose) * 100 : 0;
 

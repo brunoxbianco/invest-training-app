@@ -9,6 +9,37 @@ interface SettingsPageProps {
   onSettingsUpdated: (next: UserSettings) => void;
 }
 
+interface NumberSettingProps {
+  value: number;
+  max: number;
+  step: string;
+  className: string;
+  onCommit: (value: number) => void;
+}
+
+/** Saves on blur or Enter, so half-typed values are never sent to the API. */
+function NumberSetting({ value, max, step, className, onCommit }: NumberSettingProps) {
+  return (
+    <input
+      key={value}
+      type="number"
+      min="0"
+      max={max}
+      step={step}
+      defaultValue={value}
+      onBlur={(e) => {
+        const next = Math.min(max, Math.max(0, Number(e.target.value)));
+        e.target.value = String(next);
+        if (next !== value) onCommit(next);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') e.currentTarget.blur();
+      }}
+      className={className}
+    />
+  );
+}
+
 export function SettingsPage({ settings, onSettingsUpdated }: SettingsPageProps) {
   const { t, i18n } = useTranslation();
   const [local, setLocal] = useState<UserSettings | null>(settings);
@@ -172,14 +203,11 @@ export function SettingsPage({ settings, onSettingsUpdated }: SettingsPageProps)
               <label className="block text-xs text-slate-400">
                 {t('settings.commissionFlatLabel')}
               </label>
-              <input
-                type="number"
-                min="0"
-                step="0.5"
+              <NumberSetting
                 value={local.commissionFlatBase}
-                onChange={(e) =>
-                  void patchSetting({ commissionFlatBase: Math.max(0, Number(e.target.value)) })
-                }
+                max={1000}
+                step="0.5"
+                onCommit={(value) => void patchSetting({ commissionFlatBase: value })}
                 className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm text-slate-100"
               />
             </div>
@@ -187,15 +215,11 @@ export function SettingsPage({ settings, onSettingsUpdated }: SettingsPageProps)
               <label className="block text-xs text-slate-400">
                 {t('settings.commissionPercentLabel')}
               </label>
-              <input
-                type="number"
-                min="0"
-                max="10"
-                step="0.05"
+              <NumberSetting
                 value={local.commissionPercent}
-                onChange={(e) =>
-                  void patchSetting({ commissionPercent: Math.max(0, Number(e.target.value)) })
-                }
+                max={10}
+                step="0.05"
+                onCommit={(value) => void patchSetting({ commissionPercent: value })}
                 className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm text-slate-100"
               />
             </div>
@@ -207,15 +231,11 @@ export function SettingsPage({ settings, onSettingsUpdated }: SettingsPageProps)
             <div className="text-sm font-medium text-slate-100">{t('settings.fxSpreadLabel')}</div>
             <div className="text-xs text-slate-400">{t('settings.fxSpreadDesc')}</div>
           </div>
-          <input
-            type="number"
-            min="0"
-            max="5"
-            step="0.05"
+          <NumberSetting
             value={local.fxSpreadPercent}
-            onChange={(e) =>
-              void patchSetting({ fxSpreadPercent: Math.max(0, Number(e.target.value)) })
-            }
+            max={5}
+            step="0.05"
+            onCommit={(value) => void patchSetting({ fxSpreadPercent: value })}
             className="w-24 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-right text-sm text-slate-100"
           />
         </div>

@@ -185,4 +185,24 @@ describe('API Server (Fastify + Drizzle SQLite)', () => {
     expect(res.statusCode).toBe(400);
     expect(res.json().code).toBe(APP_ERROR_CODES.VALIDATION);
   });
+
+  it('lets the local UI use PATCH and DELETE and refuses other websites', async () => {
+    const preflight = await ctx.app.inject({
+      method: 'OPTIONS',
+      url: '/api/settings',
+      headers: {
+        origin: 'http://127.0.0.1:1420',
+        'access-control-request-method': 'PATCH',
+      },
+    });
+    expect(preflight.headers['access-control-allow-methods']).toContain('PATCH');
+    expect(preflight.headers['access-control-allow-methods']).toContain('DELETE');
+
+    const foreign = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/engine/tick',
+      headers: { origin: 'https://example.com' },
+    });
+    expect(foreign.statusCode).toBe(403);
+  });
 });

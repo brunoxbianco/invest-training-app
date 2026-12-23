@@ -14,9 +14,14 @@ An app for learning how to invest, based on a realistic **paper trading** simula
 - pnpm `>= 10`
 - Rust / Cargo (for the Tauri v2 desktop application)
 
-## Launch (shortly after the completion of Phase 0)
+## Launch (browser)
 
 ```bash
 pnpm install
-pnpm dev
+cp .env.example .env   # then set FINNHUB_API_KEY (optional)
+pnpm dev               # API on http://127.0.0.1:3001, UI on http://127.0.0.1:1420
 ```
+
+Other commands: `pnpm test`, `pnpm typecheck`, `pnpm build`, `pnpm clean`.
+
+The native window (optional) runs with `pnpm --filter @invest/desktop tauri:dev`.

@@ -28,7 +28,16 @@ export interface BuildAppOptions {
   nowProvider?: () => number;
   startOrderEngineLoop?: boolean;
   logger?: boolean;
+  allowedOrigins?: string[];
 }
+
+/** The local web UI (Vite dev server) and the Tauri window. */
+export const DEFAULT_ALLOWED_ORIGINS = [
+  'http://127.0.0.1:1420',
+  'http://localhost:1420',
+  'tauri://localhost',
+  'http://tauri.localhost',
+];
 
 export interface BuiltApp {
   app: FastifyInstance;
@@ -67,8 +76,19 @@ export async function buildApp(options: BuildAppOptions): Promise<BuiltApp> {
     logger: options.logger ?? false,
   });
 
+  const allowedOrigins = options.allowedOrigins ?? DEFAULT_ALLOWED_ORIGINS;
+
+  // CORS only hides responses from other sites; this also stops their requests from running
+  app.addHook('onRequest', async (request, reply) => {
+    const { origin } = request.headers;
+    if (origin && !allowedOrigins.includes(origin)) {
+      return reply.status(403).send({ code: APP_ERROR_CODES.VALIDATION });
+    }
+  });
+
   await app.register(cors, {
-    origin: true,
+    origin: allowedOrigins,
+    methods: ['GET', 'HEAD', 'POST', 'PATCH', 'DELETE'],
   });
 
   app.setErrorHandler((err, _request, reply) => {

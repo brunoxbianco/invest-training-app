@@ -6,13 +6,16 @@ import {
   calculateRealizedPnlOnSell,
   calculateUpdatedPositionOnBuy,
   evaluateExecutionGuard,
+  getDayOrderExpiryMs,
   roundTo,
   type AppErrorCode,
   type CurrencyCode,
+  type FxRate,
   type OrderSide,
   type OrderStatus,
   type OrderType,
   type PlaceOrderInput,
+  type Quote,
   type QuoteSource,
 } from '@invest/shared';
 import { LOCAL_DEFAULT_USER_ID, type AppDb } from '../db/client.js';
@@ -51,6 +54,7 @@ export class OrderEngine {
   private readonly now: () => number;
   private timer: NodeJS.Timeout | null = null;
   private isTicking = false;
+  private queue: Promise<unknown> = Promise.resolve();
 
   constructor(options: OrderEngineOptions) {
     this.db = options.db;
@@ -66,9 +70,11 @@ export class OrderEngine {
     this.timer = setInterval(() => {
       if (this.isTicking) return;
       this.isTicking = true;
-      void this.processPendingOrders().finally(() => {
-        this.isTicking = false;
-      });
+      void this.processPendingOrders()
+        .catch((err) => console.error('Order engine tick failed', err))
+        .finally(() => {
+          this.isTicking = false;
+        });
     }, intervalMs);
   }
 
@@ -77,6 +83,84 @@ export class OrderEngine {
       clearInterval(this.timer);
       this.timer = null;
     }
+  }
+
+  /**
+   * Runs tasks one at a time. Every read-check-write of orders, cash and positions goes
+   * through here, so an order can never be executed or changed twice concurrently.
+   */
+  private runExclusive<T>(task: () => Promise<T>): Promise<T> {
+    const result = this.queue.then(task);
+    this.queue = result.catch(() => undefined);
+    return result;
+  }
+
+  private async findOrder(orderId: string) {
+    const [order] = await this.db.select().from(orders).where(eq(orders.id, orderId)).limit(1);
+    if (!order) {
+      throw new DomainError(APP_ERROR_CODES.ORDER_NOT_FOUND, 404);
+    }
+    return order;
+  }
+
+  private async findPortfolio(portfolioId: string) {
+    const [portfolio] = await this.db
+      .select()
+      .from(portfolios)
+      .where(and(eq(portfolios.id, portfolioId), eq(portfolios.userId, LOCAL_DEFAULT_USER_ID)))
+      .limit(1);
+    if (!portfolio) {
+      throw new DomainError(APP_ERROR_CODES.PORTFOLIO_NOT_FOUND, 404);
+    }
+    return portfolio;
+  }
+
+  private isExpired(order: typeof orders.$inferSelect): boolean {
+    return (
+      order.timeInForce === 'DAY' &&
+      this.now() >= getDayOrderExpiryMs(Date.parse(order.createdAt))
+    );
+  }
+
+  /** Cash already promised to the portfolio's still active BUY orders. */
+  private async getReservedCash(
+    portfolio: typeof portfolios.$inferSelect,
+    settings: typeof userSettings.$inferSelect,
+    midFxRate: number,
+  ): Promise<number> {
+    const activeBuys = await this.db
+      .select()
+      .from(orders)
+      .where(
+        and(
+          eq(orders.portfolioId, portfolio.id),
+          eq(orders.side, 'BUY'),
+          inArray(orders.status, ['PENDING', 'OPEN']),
+        ),
+      );
+
+    let reserved = 0;
+    for (const order of activeBuys) {
+      if (this.isExpired(order)) continue;
+      const price =
+        order.limitPrice ??
+        order.stopPrice ??
+        (await this.marketData.getQuote(order.symbol))?.price;
+      if (!price) continue;
+      reserved -= calculateOrderExecutionAmounts({
+        side: 'BUY',
+        quantity: order.quantity,
+        executionPrice: price,
+        instrumentCurrency: order.instrumentCurrency as CurrencyCode,
+        baseCurrency: portfolio.baseCurrency as CurrencyCode,
+        midFxRate,
+        fxSpreadPercent: settings.fxSpreadPercent,
+        enableCommissions: settings.enableCommissions,
+        commissionFlatBase: settings.commissionFlatBase,
+        commissionPercent: settings.commissionPercent,
+      }).cashDeltaBase;
+    }
+    return reserved;
   }
 
   private async getUserSettings() {
@@ -97,17 +181,13 @@ export class OrderEngine {
    * executes immediately; otherwise queues it as PENDING or OPEN.
    */
   public async placeOrder(input: PlaceOrderInput): Promise<ExecutionAttemptResult> {
-    const [portfolio] = await this.db
-      .select()
-      .from(portfolios)
-      .where(
-        and(eq(portfolios.id, input.portfolioId), eq(portfolios.userId, LOCAL_DEFAULT_USER_ID)),
-      )
-      .limit(1);
+    // Validation and insert share one slot so two orders cannot claim the same cash or shares
+    const orderId = await this.runExclusive(() => this.createOrder(input));
+    return this.tryExecuteOrder(orderId);
+  }
 
-    if (!portfolio) {
-      throw new DomainError(APP_ERROR_CODES.PORTFOLIO_NOT_FOUND, 404);
-    }
+  private async createOrder(input: PlaceOrderInput): Promise<string> {
+    const portfolio = await this.findPortfolio(input.portfolioId);
 
     const settings = await this.getUserSettings();
 
@@ -137,7 +217,9 @@ export class OrderEngine {
             inArray(orders.status, ['PENDING', 'OPEN']),
           ),
         );
-      const reservedQty = openSellOrders.reduce((sum, o) => sum + o.quantity, 0);
+      const reservedQty = openSellOrders
+        .filter((o) => !this.isExpired(o))
+        .reduce((sum, o) => sum + o.quantity, 0);
 
       if (ownedQty - reservedQty + 1e-8 < input.quantity) {
         throw new DomainError(APP_ERROR_CODES.INSUFFICIENT_SHARES, 400);
@@ -163,7 +245,8 @@ export class OrderEngine {
             commissionFlatBase: settings.commissionFlatBase,
             commissionPercent: settings.commissionPercent,
           });
-          if (portfolio.cashBalance + estimated.cashDeltaBase < -0.0001) {
+          const reserved = await this.getReservedCash(portfolio, settings, fx.rate);
+          if (portfolio.cashBalance - reserved + estimated.cashDeltaBase < -0.0001) {
             throw new DomainError(APP_ERROR_CODES.INSUFFICIENT_FUNDS, 400);
           }
         }
@@ -194,7 +277,7 @@ export class OrderEngine {
     await this.db.insert(orders).values(newOrder);
     this.marketData.subscribeSymbol?.(symbol);
 
-    return this.tryExecuteOrder(orderId);
+    return orderId;
   }
 
   /**
@@ -202,32 +285,40 @@ export class OrderEngine {
    * strictly enforcing Anti-Stale-Price Guard and trigger rules.
    */
   public async tryExecuteOrder(orderId: string): Promise<ExecutionAttemptResult> {
-    const [order] = await this.db
-      .select()
-      .from(orders)
-      .where(eq(orders.id, orderId))
-      .limit(1);
-
-    if (!order) {
-      throw new DomainError(APP_ERROR_CODES.ORDER_NOT_FOUND, 404);
+    // Market data is fetched outside the queue so a slow provider does not block other orders
+    const pending = await this.findOrder(orderId);
+    if (pending.status !== 'PENDING' && pending.status !== 'OPEN') {
+      return { filled: false, order: pending, guardReason: null };
     }
+    const { baseCurrency } = await this.findPortfolio(pending.portfolioId);
+    const quote = await this.marketData.getQuote(pending.symbol);
+    const fx = await this.marketData.getFxRate(
+      pending.instrumentCurrency as CurrencyCode,
+      baseCurrency as CurrencyCode,
+    );
+
+    return this.runExclusive(() => this.executeOrder(orderId, quote, fx));
+  }
+
+  private async executeOrder(
+    orderId: string,
+    quote: Quote | null,
+    fx: FxRate | null,
+  ): Promise<ExecutionAttemptResult> {
+    // Re-read: the order may have been filled or cancelled while waiting for market data
+    const order = await this.findOrder(orderId);
 
     if (order.status !== 'PENDING' && order.status !== 'OPEN') {
       return { filled: false, order, guardReason: null };
     }
 
-    const [portfolio] = await this.db
-      .select()
-      .from(portfolios)
-      .where(eq(portfolios.id, order.portfolioId))
-      .limit(1);
-
-    if (!portfolio) {
-      throw new DomainError(APP_ERROR_CODES.PORTFOLIO_NOT_FOUND, 404);
+    if (this.isExpired(order)) {
+      await this.db.update(orders).set({ status: 'EXPIRED' }).where(eq(orders.id, order.id));
+      return { filled: false, order: await this.findOrder(orderId), guardReason: null };
     }
 
+    const portfolio = await this.findPortfolio(order.portfolioId);
     const settings = await this.getUserSettings();
-    const quote = await this.marketData.getQuote(order.symbol);
 
     if (!quote) {
       return { filled: false, order, guardReason: APP_ERROR_CODES.STALE_QUOTE };
@@ -255,13 +346,28 @@ export class OrderEngine {
     }
 
     // 2. Price Trigger Check (MARKET / LIMIT / STOP / STOP_LIMIT)
-    const triggered = this.isPriceTriggered(
-      order.type as OrderType,
-      order.side as OrderSide,
-      quote.price,
-      order.limitPrice,
-      order.stopPrice,
-    );
+    // A STOP_LIMIT stays armed once its stop was touched and then behaves like a LIMIT order
+    let stopTriggeredAt = order.stopTriggeredAt;
+    if (
+      order.type === 'STOP_LIMIT' &&
+      !stopTriggeredAt &&
+      order.stopPrice != null &&
+      this.isPriceTriggered('STOP', order.side as OrderSide, quote.price, null, order.stopPrice)
+    ) {
+      stopTriggeredAt = new Date(this.now()).toISOString();
+      await this.db.update(orders).set({ stopTriggeredAt }).where(eq(orders.id, order.id));
+    }
+
+    const awaitingStop = order.type === 'STOP_LIMIT' && !stopTriggeredAt;
+    const triggered =
+      !awaitingStop &&
+      this.isPriceTriggered(
+        order.type === 'STOP_LIMIT' ? 'LIMIT' : (order.type as OrderType),
+        order.side as OrderSide,
+        quote.price,
+        order.limitPrice,
+        order.stopPrice,
+      );
 
     if (!triggered) {
       if (order.status !== 'OPEN') {
@@ -273,10 +379,6 @@ export class OrderEngine {
     }
 
     // 3. FX Rate Resolution
-    const fx = await this.marketData.getFxRate(
-      order.instrumentCurrency as CurrencyCode,
-      portfolio.baseCurrency as CurrencyCode,
-    );
     if (!fx) {
       return { filled: false, order, guardReason: APP_ERROR_CODES.FX_RATE_UNAVAILABLE };
     }
@@ -331,34 +433,28 @@ export class OrderEngine {
         fx.rate,
       );
 
-      if (existingPos) {
-        await this.db
-          .update(positions)
-          .set({
+      const positionWrite = existingPos
+        ? this.db
+            .update(positions)
+            .set({
+              quantity: nextPos.quantity,
+              avgEntryPrice: nextPos.avgEntryPrice,
+              avgEntryFxRate: nextPos.avgEntryFxRate,
+              updatedAt: nowIso,
+            })
+            .where(eq(positions.id, existingPos.id))
+        : this.db.insert(positions).values({
+            id: crypto.randomUUID(),
+            portfolioId: portfolio.id,
+            symbol: order.symbol,
+            instrumentCurrency: order.instrumentCurrency,
             quantity: nextPos.quantity,
             avgEntryPrice: nextPos.avgEntryPrice,
             avgEntryFxRate: nextPos.avgEntryFxRate,
             updatedAt: nowIso,
-          })
-          .where(eq(positions.id, existingPos.id));
-      } else {
-        await this.db.insert(positions).values({
-          id: crypto.randomUUID(),
-          portfolioId: portfolio.id,
-          symbol: order.symbol,
-          instrumentCurrency: order.instrumentCurrency,
-          quantity: nextPos.quantity,
-          avgEntryPrice: nextPos.avgEntryPrice,
-          avgEntryFxRate: nextPos.avgEntryFxRate,
-          updatedAt: nowIso,
-        });
-      }
+          });
 
       const newCash = roundTo(portfolio.cashBalance + amounts.cashDeltaBase, 4);
-      await this.db
-        .update(portfolios)
-        .set({ cashBalance: newCash })
-        .where(eq(portfolios.id, portfolio.id));
 
       const tradeRecord: typeof trades.$inferInsert = {
         id: crypto.randomUUID(),
@@ -379,11 +475,19 @@ export class OrderEngine {
         executedAt: nowIso,
       };
 
-      await this.db.insert(trades).values(tradeRecord);
-      await this.db
-        .update(orders)
-        .set({ status: 'FILLED', filledAt: nowIso })
-        .where(eq(orders.id, order.id));
+      // All writes of a fill succeed or fail together
+      await this.db.batch([
+        positionWrite,
+        this.db
+          .update(portfolios)
+          .set({ cashBalance: newCash })
+          .where(eq(portfolios.id, portfolio.id)),
+        this.db.insert(trades).values(tradeRecord),
+        this.db
+          .update(orders)
+          .set({ status: 'FILLED', filledAt: nowIso })
+          .where(eq(orders.id, order.id)),
+      ]);
 
       const [filledOrder] = await this.db.select().from(orders).where(eq(orders.id, order.id));
       const [createdTrade] = await this.db
@@ -430,21 +534,15 @@ export class OrderEngine {
     });
 
     const remainingQty = roundTo(existingPos.quantity - order.quantity, 8);
-    if (remainingQty <= 1e-8) {
-      await this.db.delete(positions).where(eq(positions.id, existingPos.id));
-    } else {
-      await this.db
-        .update(positions)
-        .set({ quantity: remainingQty, updatedAt: nowIso })
-        .where(eq(positions.id, existingPos.id));
-    }
+    const positionWrite =
+      remainingQty <= 1e-8
+        ? this.db.delete(positions).where(eq(positions.id, existingPos.id))
+        : this.db
+            .update(positions)
+            .set({ quantity: remainingQty, updatedAt: nowIso })
+            .where(eq(positions.id, existingPos.id));
 
     const newCash = roundTo(portfolio.cashBalance + amounts.cashDeltaBase, 4);
-    await this.db
-      .update(portfolios)
-      .set({ cashBalance: newCash })
-      .where(eq(portfolios.id, portfolio.id));
-
     const tradeRecord: typeof trades.$inferInsert = {
       id: crypto.randomUUID(),
       portfolioId: portfolio.id,
@@ -464,11 +562,18 @@ export class OrderEngine {
       executedAt: nowIso,
     };
 
-    await this.db.insert(trades).values(tradeRecord);
-    await this.db
-      .update(orders)
-      .set({ status: 'FILLED', filledAt: nowIso })
-      .where(eq(orders.id, order.id));
+    await this.db.batch([
+      positionWrite,
+      this.db
+        .update(portfolios)
+        .set({ cashBalance: newCash })
+        .where(eq(portfolios.id, portfolio.id)),
+      this.db.insert(trades).values(tradeRecord),
+      this.db
+        .update(orders)
+        .set({ status: 'FILLED', filledAt: nowIso })
+        .where(eq(orders.id, order.id)),
+    ]);
 
     const [filledOrder] = await this.db.select().from(orders).where(eq(orders.id, order.id));
     const [createdTrade] = await this.db
@@ -488,6 +593,10 @@ export class OrderEngine {
    * Cancels a PENDING or OPEN order belonging to the current user.
    */
   public async cancelOrder(orderId: string) {
+    return this.runExclusive(() => this.cancelActiveOrder(orderId));
+  }
+
+  private async cancelActiveOrder(orderId: string) {
     const [order] = await this.db
       .select()
       .from(orders)

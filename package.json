@@ -9,14 +9,20 @@
     "pnpm": ">=10.0.0"
   },
   "scripts": {
-    "dev": "pnpm -r --parallel dev",
+    "dev": "pnpm --filter @invest/shared build && pnpm -r --parallel dev",
     "build": "pnpm -r build",
-    "test": "pnpm -r test",
-    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm --filter @invest/shared build && pnpm -r test",
+    "typecheck": "pnpm --filter @invest/shared build && pnpm -r typecheck",
     "clean": "pnpm -r clean"
   },
   "devDependencies": {
+    "rimraf": "^6.0.1",
     "typescript": "^5.8.2",
-    "vitest": "^3.1.1"
+    "vitest": "^4.1.12"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
   }
 }

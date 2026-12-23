@@ -303,4 +303,109 @@ describe('Order Matching Engine & Anti-Stale-Price Guard', () => {
     expect(cancelAgain.statusCode).toBe(400);
     expect(cancelAgain.json().code).toBe(APP_ERROR_CODES.ORDER_NOT_CANCELLABLE);
   });
+
+  const order = (appCtx: BuiltApp, payload: Record<string, unknown>) =>
+    appCtx.app.inject({
+      method: 'POST',
+      url: '/api/orders',
+      payload: { portfolioId: 'default-portfolio', symbol: 'AAPL', side: 'BUY', ...payload },
+    });
+
+  const list = async (appCtx: BuiltApp, resource: 'orders' | 'trades') =>
+    (await appCtx.app.inject(`/api/portfolios/default-portfolio/${resource}`)).json();
+
+  const cash = async (appCtx: BuiltApp) =>
+    (await appCtx.app.inject('/api/portfolios')).json()[0].cashBalance;
+
+  it('fills an order only once when engine ticks run while it is being placed', async () => {
+    const monday = etDateTimeToUtcMs(2026, 12, 14, 10, 0, 0);
+    const { ctx: appCtx, market } = await setup(monday);
+    market.setQuote('AAPL', 100, monday - 1000);
+
+    // Slow quotes widen the window between inserting the order and executing it
+    const instant = market.getQuote.bind(market);
+    market.getQuote = async (symbol) => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      return instant(symbol);
+    };
+
+    const placing = appCtx.orderEngine.placeOrder({
+      portfolioId: 'default-portfolio',
+      symbol: 'AAPL',
+      side: 'BUY',
+      type: 'MARKET',
+      quantity: 10,
+      timeInForce: 'DAY',
+    });
+    await new Promise((resolve) => setTimeout(resolve, 15));
+    await Promise.all([
+      placing,
+      appCtx.orderEngine.processPendingOrders(),
+      appCtx.orderEngine.processPendingOrders(),
+    ]);
+
+    expect(await list(appCtx, 'trades')).toHaveLength(1);
+    expect(await cash(appCtx)).toBe(9000);
+  });
+
+  it('does not let two simultaneous orders spend the same cash', async () => {
+    const monday = etDateTimeToUtcMs(2026, 12, 14, 10, 0, 0);
+    const { ctx: appCtx, market } = await setup(monday);
+    market.setQuote('AAPL', 100, monday - 1000);
+
+    const limit = { type: 'LIMIT', quantity: 60, limitPrice: 90 };
+    const [first, second] = await Promise.all([order(appCtx, limit), order(appCtx, limit)]);
+
+    expect([first.statusCode, second.statusCode].sort()).toEqual([201, 400]);
+    const tooMuch = await order(appCtx, { type: 'MARKET', quantity: 50 });
+    expect(tooMuch.json().code).toBe(APP_ERROR_CODES.INSUFFICIENT_FUNDS);
+  });
+
+  it('expires a DAY order at the session close but keeps a GTC order', async () => {
+    // Saturday order is valid through Monday's session
+    const saturday = etDateTimeToUtcMs(2026, 12, 12, 12, 0, 0);
+    const { ctx: appCtx, clock, market } = await setup(saturday);
+    market.setQuote('AAPL', 100, saturday);
+    const limit = { type: 'LIMIT', quantity: 1, limitPrice: 90 };
+    const day = (await order(appCtx, limit)).json().order.id;
+    const gtc = (await order(appCtx, { ...limit, timeInForce: 'GTC' })).json().order.id;
+    const statusOf = async (id: string) =>
+      (await list(appCtx, 'orders')).find((o: { id: string }) => o.id === id).status;
+
+    clock.nowMs = etDateTimeToUtcMs(2026, 12, 14, 15, 59, 0);
+    await appCtx.orderEngine.processPendingOrders();
+    expect(await statusOf(day)).not.toBe('EXPIRED');
+
+    clock.nowMs = etDateTimeToUtcMs(2026, 12, 14, 16, 0, 0);
+    await appCtx.orderEngine.processPendingOrders();
+    expect(await statusOf(day)).toBe('EXPIRED');
+    expect(await statusOf(gtc)).not.toBe('EXPIRED');
+  });
+
+  it('keeps a STOP_LIMIT armed after the stop was touched', async () => {
+    const monday = etDateTimeToUtcMs(2026, 12, 14, 10, 0, 0);
+    const { ctx: appCtx, clock, market } = await setup(monday);
+    const tick = async (price: number) => {
+      clock.nowMs += 10_000;
+      market.setQuote('AAPL', price, clock.nowMs - 500);
+      return appCtx.orderEngine.processPendingOrders();
+    };
+    market.setQuote('AAPL', 100, monday - 1000);
+
+    const placed = await order(appCtx, {
+      type: 'STOP_LIMIT',
+      quantity: 1,
+      stopPrice: 110,
+      limitPrice: 112,
+    });
+    expect(placed.json().filled).toBe(false);
+
+    // Below the limit but the stop was never reached
+    expect((await tick(105)).filled).toBe(0);
+    // Gaps over both: stop triggers, price is above the limit
+    expect((await tick(115)).filled).toBe(0);
+    // Falls back under the limit (and under the stop): now it fills
+    expect((await tick(108)).filled).toBe(1);
+    expect((await list(appCtx, 'trades'))[0].executionPrice).toBe(108);
+  });
 });

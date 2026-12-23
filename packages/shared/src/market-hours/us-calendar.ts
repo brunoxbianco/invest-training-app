@@ -201,13 +201,11 @@ function buildYearCalendar(year: number): Map<string, UsCalendarDayInfo> {
     }
   };
 
-  // New Year's Day (Jan 1, or observed on Dec 31 of prev year / Jan 2 of current year)
-  const newYear = observedFixedHoliday(year, 1, 1);
-  setHoliday(newYear.year, newYear.month, newYear.day, "New Year's Day");
-  // Check if next year's Jan 1 is observed on Dec 31 of this year (when Jan 1 is Saturday)
-  const nextNewYear = observedFixedHoliday(year + 1, 1, 1);
-  if (nextNewYear.year === year) {
-    setHoliday(nextNewYear.year, nextNewYear.month, nextNewYear.day, "New Year's Day (Observed)");
+  // New Year's Day. Unlike other holidays, NYSE does not move it to Friday, Dec 31
+  // when Jan 1 falls on a Saturday; a Sunday is still observed on Monday, Jan 2.
+  if (getDayOfWeekYmd(year, 1, 1) !== 6) {
+    const newYear = observedFixedHoliday(year, 1, 1);
+    setHoliday(newYear.year, newYear.month, newYear.day, "New Year's Day");
   }
 
   // MLK Jr. Day - 3rd Monday of January
@@ -361,6 +359,14 @@ export function getUsMarketStatus(nowMs = Date.now()): MarketStatus {
     specialDayName: bounds.info.specialDayName,
     isEarlyClose: bounds.info.isEarlyClose,
   };
+}
+
+/**
+ * A DAY order lives until the first regular session close after it was placed:
+ * today's close, or the next trading day's close if placed after hours or on a day off.
+ */
+export function getDayOrderExpiryMs(createdAtMs: number): number {
+  return getUsMarketStatus(createdAtMs).nextCloseAt;
 }
 
 export interface ExecutionGuardResult {

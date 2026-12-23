@@ -65,6 +65,8 @@ export interface Order {
   rejectionCode: string | null;
   createdAt: string;
   filledAt: string | null;
+  /** Set once the stop price of a STOP_LIMIT order has been touched */
+  stopTriggeredAt: string | null;
 }
 
 export interface Position {

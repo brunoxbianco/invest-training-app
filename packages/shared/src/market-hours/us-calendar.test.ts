@@ -147,3 +147,14 @@ describe('Anti-Stale-Price Execution Guard', () => {
     expect(result).toEqual({ allowed: true, code: null });
   });
 });
+
+describe("New Year's Day on a weekend", () => {
+  it('stays open on Friday Dec 31 when Jan 1 is a Saturday', () => {
+    expect(isUsTradingDay(2027, 12, 31)).toBe(true);
+  });
+
+  it('closes on Monday Jan 2 when Jan 1 is a Sunday', () => {
+    expect(isUsTradingDay(2034, 1, 2)).toBe(false);
+  });
+});
+

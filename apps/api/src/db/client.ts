@@ -60,7 +60,8 @@ const BOOTSTRAP_STATEMENTS = [
     status TEXT NOT NULL,
     rejection_code TEXT,
     created_at TEXT NOT NULL,
-    filled_at TEXT
+    filled_at TEXT,
+    stop_triggered_at TEXT
   );`,
   `CREATE TABLE IF NOT EXISTS positions (
     id TEXT PRIMARY KEY,
@@ -125,6 +126,8 @@ export async function initDatabase(databasePath: string): Promise<DatabaseContex
     await client.execute(sql);
   }
 
+  await addColumnIfMissing(client, 'orders', 'stop_triggered_at', 'TEXT');
+
   const db = drizzle(client, { schema });
   await ensureDefaultLocalUser(db);
 
@@ -133,6 +136,19 @@ export async function initDatabase(databasePath: string): Promise<DatabaseContex
     db,
     close: () => client.close(),
   };
+}
+
+/** Upgrades databases created before a column was added to the bootstrap statements. */
+async function addColumnIfMissing(
+  client: Client,
+  table: string,
+  column: string,
+  definition: string,
+): Promise<void> {
+  const info = await client.execute(`PRAGMA table_info(${table});`);
+  if (!info.rows.some((row) => row.name === column)) {
+    await client.execute(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition};`);
+  }
 }
 
 async function ensureDefaultLocalUser(db: AppDb): Promise<void> {

@@ -57,6 +57,7 @@ export const orders = sqliteTable('orders', {
   rejectionCode: text('rejection_code'),
   createdAt: text('created_at').notNull(),
   filledAt: text('filled_at'),
+  stopTriggeredAt: text('stop_triggered_at'),
 });
 
 export const positions = sqliteTable(
