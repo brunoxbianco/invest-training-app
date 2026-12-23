@@ -6,7 +6,7 @@ import type {
   InstrumentSummary,
   Quote,
 } from '@invest/shared';
-import type { MarketDataProvider } from './market-data.interface.js';
+import type { BarInterval, MarketDataProvider } from './market-data.interface.js';
 import { FinnhubProvider } from './finnhub.provider.js';
 import { YahooFinanceProvider } from './yahoo.provider.js';
 
@@ -114,6 +114,10 @@ export class CompositeMarketDataService implements MarketDataProvider {
     range?: string,
   ): Promise<Candle[]> {
     return this.yahoo.fetchCandles(symbol, interval, range);
+  }
+
+  public async getBars(symbol: string, interval: BarInterval, fromMs: number, toMs: number) {
+    return this.yahoo.fetchBars(symbol, interval, fromMs, toMs);
   }
 
   public async searchSymbols(query: string): Promise<InstrumentSummary[]> {

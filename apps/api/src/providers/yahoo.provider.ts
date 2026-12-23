@@ -8,6 +8,7 @@ import {
   type InstrumentSummary,
   type Quote,
 } from '@invest/shared';
+import type { BarInterval, HistoricalBars } from './market-data.interface.js';
 
 interface YahooChartResponse {
   chart?: {
@@ -21,6 +22,7 @@ interface YahooChartResponse {
         regularMarketTime?: number;
       };
       timestamp?: number[];
+      events?: { splits?: Record<string, { date?: number }> };
       indicators?: {
         quote?: Array<{
           open?: Array<number | null>;
@@ -66,6 +68,46 @@ function toAssetType(quoteType: string | undefined): AssetType {
   if (quoteType === 'ETF') return 'ETF';
   if (quoteType === 'INDEX') return 'INDEX';
   return 'STOCK';
+}
+
+type YahooChartResult = NonNullable<NonNullable<YahooChartResponse['chart']>['result']>[number];
+
+/** Skips the incomplete rows Yahoo leaves as nulls. */
+function toCandles(result: YahooChartResult): Candle[] {
+  const timestamps = result.timestamp ?? [];
+  const quoteData = result.indicators?.quote?.[0];
+  if (!quoteData) return [];
+
+  const candles: Candle[] = [];
+  for (let i = 0; i < timestamps.length; i++) {
+    const time = timestamps[i];
+    const open = quoteData.open?.[i];
+    const high = quoteData.high?.[i];
+    const low = quoteData.low?.[i];
+    const close = quoteData.close?.[i];
+    const volume = quoteData.volume?.[i] ?? 0;
+
+    if (
+      time == null ||
+      open == null ||
+      high == null ||
+      low == null ||
+      close == null ||
+      !Number.isFinite(close)
+    ) {
+      continue;
+    }
+
+    candles.push({
+      time,
+      open,
+      high,
+      low,
+      close,
+      volume: Number.isFinite(volume) ? volume : 0,
+    });
+  }
+  return candles;
 }
 
 /**
@@ -144,43 +186,48 @@ export class YahooFinanceProvider {
 
     const payload = (await response.json()) as YahooChartResponse;
     const result = payload.chart?.result?.[0];
-    const timestamps = result?.timestamp ?? [];
-    const quoteData = result?.indicators?.quote?.[0];
-    if (!quoteData || timestamps.length === 0) {
-      return [];
-    }
+    return result ? toCandles(result) : [];
+  }
 
-    const candles: Candle[] = [];
-    for (let i = 0; i < timestamps.length; i++) {
-      const time = timestamps[i];
-      const open = quoteData.open?.[i];
-      const high = quoteData.high?.[i];
-      const low = quoteData.low?.[i];
-      const close = quoteData.close?.[i];
-      const volume = quoteData.volume?.[i] ?? 0;
+  public async fetchBars(
+    symbol: string,
+    interval: BarInterval,
+    fromMs: number,
+    toMs: number,
+  ): Promise<HistoricalBars> {
+    // Yahoo writes share classes with a dash: BRK.B is BRK-B
+    const ticker = encodeURIComponent(symbol.toUpperCase().replace('.', '-'));
+    // One request may cover only 8 days of 1-minute bars
+    const window = interval === '1m' ? 7 * 86_400_000 : toMs - fromMs;
+    const bars: Candle[] = [];
+    const splits: number[] = [];
 
-      if (
-        time == null ||
-        open == null ||
-        high == null ||
-        low == null ||
-        close == null ||
-        !Number.isFinite(close)
-      ) {
-        continue;
-      }
-
-      candles.push({
-        time,
-        open,
-        high,
-        low,
-        close,
-        volume: Number.isFinite(volume) ? volume : 0,
+    for (let start = fromMs; start < toMs; start += window) {
+      const end = Math.min(start + window, toMs);
+      const url =
+        `https://query1.finance.yahoo.com/v8/finance/chart/${ticker}?interval=${interval}` +
+        `&period1=${Math.floor(start / 1000)}&period2=${Math.ceil(end / 1000)}` +
+        `&includePrePost=true&events=splits`;
+      const response = await fetch(url, {
+        headers: { Accept: 'application/json', 'User-Agent': this.userAgent },
+        signal: AbortSignal.timeout(10_000),
       });
+      if (!response.ok) {
+        throw new Error(`Yahoo returned ${response.status} for ${symbol} ${interval} bars`);
+      }
+      const payload = (await response.json()) as YahooChartResponse;
+      const result = payload.chart?.result?.[0];
+      if (!result) {
+        throw new Error(`Yahoo returned no data for ${symbol}`);
+      }
+      // Yahoo can append the current price as an extra bar outside the requested period
+      bars.push(...toCandles(result).filter((c) => c.time * 1000 >= start && c.time * 1000 < end));
+      for (const split of Object.values(result.events?.splits ?? {})) {
+        if (split.date) splits.push(split.date * 1000);
+      }
     }
 
-    return candles;
+    return { bars, splits };
   }
 
   public async searchSymbols(query: string): Promise<InstrumentSummary[]> {

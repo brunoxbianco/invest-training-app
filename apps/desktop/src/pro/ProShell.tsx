@@ -9,6 +9,7 @@ import {
   PortfolioPicker,
 } from '../components/controls';
 import { OrdersTable, TradesTable } from '../components/tables';
+import { CatchUpBanner } from '../components/CatchUpBanner';
 import type { AppData } from '../hooks/useAppData';
 import type { useHashRoute, View } from '../hooks/useHashRoute';
 import { SettingsPage } from '../pages/SettingsPage';
@@ -32,6 +33,7 @@ export function ProShell({ app, route }: { app: AppData; route: ReturnType<typeo
   return (
     <div className="flex h-full flex-col text-xs">
       <OfflineBanner app={app} />
+      <CatchUpBanner app={app} />
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface px-3 py-1.5">
         <div className="flex items-center gap-4">
           <b className="whitespace-nowrap text-sm">{t('app.name')}</b>

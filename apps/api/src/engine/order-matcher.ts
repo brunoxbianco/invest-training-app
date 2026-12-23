@@ -3,11 +3,8 @@ import { and, desc, eq, inArray } from 'drizzle-orm';
 import {
   APP_ERROR_CODES,
   calculateOrderExecutionAmounts,
-  calculateRealizedPnlOnSell,
-  calculateUpdatedPositionOnBuy,
   evaluateExecutionGuard,
   getDayOrderExpiryMs,
-  roundTo,
   type AppErrorCode,
   type CurrencyCode,
   type FxRate,
@@ -16,11 +13,12 @@ import {
   type OrderType,
   type PlaceOrderInput,
   type Quote,
-  type QuoteSource,
 } from '@invest/shared';
 import { LOCAL_DEFAULT_USER_ID, type AppDb } from '../db/client.js';
 import { orders, portfolios, positions, trades, userSettings } from '../db/schema.js';
 import type { MarketDataProvider } from '../providers/market-data.interface.js';
+import { CatchUpService } from './catch-up.js';
+import { fillOrder } from './fill.js';
 
 export class DomainError extends Error {
   public readonly code: AppErrorCode;
@@ -38,6 +36,8 @@ export interface OrderEngineOptions {
   marketData: MarketDataProvider;
   maxQuoteAgeMs?: number;
   nowProvider?: () => number;
+  /** Pauses between attempts to load history after a gap */
+  catchUpRetryDelaysMs?: number[];
 }
 
 export interface ExecutionAttemptResult {
@@ -55,19 +55,28 @@ export class OrderEngine {
   private timer: NodeJS.Timeout | null = null;
   private isTicking = false;
   private queue: Promise<unknown> = Promise.resolve();
+  public readonly catchUp: CatchUpService;
 
   constructor(options: OrderEngineOptions) {
     this.db = options.db;
     this.marketData = options.marketData;
     this.maxQuoteAgeMs = options.maxQuoteAgeMs ?? 60_000;
     this.now = options.nowProvider ?? (() => Date.now());
+    this.catchUp = new CatchUpService({
+      db: this.db,
+      marketData: this.marketData,
+      now: this.now,
+      runExclusive: (task) => this.runExclusive(task),
+      getSettings: () => this.getUserSettings(),
+      retryDelaysMs: options.catchUpRetryDelaysMs,
+    });
   }
 
   public startBackgroundLoop(intervalMs = 5000): void {
     if (this.timer) {
       return;
     }
-    this.timer = setInterval(() => {
+    const tick = () => {
       if (this.isTicking) return;
       this.isTicking = true;
       void this.processPendingOrders()
@@ -75,10 +84,14 @@ export class OrderEngine {
         .finally(() => {
           this.isTicking = false;
         });
-    }, intervalMs);
+    };
+    this.timer = setInterval(tick, intervalMs);
+    // Right away, so that a gap is noticed as soon as the app starts
+    tick();
   }
 
   public stopBackgroundLoop(): void {
+    this.catchUp.stop();
     if (this.timer) {
       clearInterval(this.timer);
       this.timer = null;
@@ -117,7 +130,9 @@ export class OrderEngine {
 
   private isExpired(order: typeof orders.$inferSelect): boolean {
     return (
-      order.timeInForce === 'DAY' && this.now() >= getDayOrderExpiryMs(Date.parse(order.createdAt))
+      !order.replayIssue &&
+      order.timeInForce === 'DAY' &&
+      this.now() >= getDayOrderExpiryMs(Date.parse(order.createdAt))
     );
   }
 
@@ -180,6 +195,7 @@ export class OrderEngine {
    * executes immediately; otherwise queues it as PENDING or OPEN.
    */
   public async placeOrder(input: PlaceOrderInput): Promise<ExecutionAttemptResult> {
+    await this.assertChecked(input.portfolioId);
     // Validation and insert share one slot so two orders cannot claim the same cash or shares
     const orderId = await this.runExclusive(() => this.createOrder(input));
     return this.tryExecuteOrder(orderId);
@@ -271,6 +287,7 @@ export class OrderEngine {
       rejectionCode: null,
       createdAt: nowIso,
       filledAt: null,
+      checkedUntil: this.now(),
     };
 
     await this.db.insert(orders).values(newOrder);
@@ -311,6 +328,11 @@ export class OrderEngine {
       return { filled: false, order, guardReason: null };
     }
 
+    // Unchecked history comes first: it may fill or expire this order, or use up the cash
+    if (order.replayIssue || (await this.catchUp.ensureChecked(order.portfolioId))) {
+      return { filled: false, order, guardReason: null };
+    }
+
     if (this.isExpired(order)) {
       await this.db.update(orders).set({ status: 'EXPIRED' }).where(eq(orders.id, order.id));
       return { filled: false, order: await this.findOrder(orderId), guardReason: null };
@@ -340,6 +362,9 @@ export class OrderEngine {
       }
       return { filled: false, order, guardReason: guard.code };
     }
+
+    // The price is fresh, so the order counts as checked up to now
+    await this.db.update(orders).set({ checkedUntil: this.now() }).where(eq(orders.id, order.id));
 
     // 2. Price Trigger Check (MARKET / LIMIT / STOP / STOP_LIMIT)
     // A STOP_LIMIT stays armed once its stop was touched and then behaves like a LIMIT order
@@ -379,213 +404,55 @@ export class OrderEngine {
       return { filled: false, order, guardReason: APP_ERROR_CODES.FX_RATE_UNAVAILABLE };
     }
 
-    // 4. Financial Calculations
-    const amounts = calculateOrderExecutionAmounts({
-      side: order.side as OrderSide,
-      quantity: order.quantity,
-      executionPrice: quote.price,
-      instrumentCurrency: order.instrumentCurrency as CurrencyCode,
-      baseCurrency: portfolio.baseCurrency as CurrencyCode,
-      midFxRate: fx.rate,
-      fxSpreadPercent: settings.fxSpreadPercent,
-      enableCommissions: settings.enableCommissions,
-      commissionFlatBase: settings.commissionFlatBase,
-      commissionPercent: settings.commissionPercent,
-    });
-
-    const nowIso = new Date(this.now()).toISOString();
-
-    // 5. Final Balance / Position Verification at Execution Time
-    if (order.side === 'BUY') {
-      if (portfolio.cashBalance + amounts.cashDeltaBase < -0.0001) {
-        await this.db
-          .update(orders)
-          .set({ status: 'REJECTED', rejectionCode: APP_ERROR_CODES.INSUFFICIENT_FUNDS })
-          .where(eq(orders.id, order.id));
-        const [rejected] = await this.db.select().from(orders).where(eq(orders.id, order.id));
-        return {
-          filled: false,
-          order: rejected ?? order,
-          guardReason: APP_ERROR_CODES.INSUFFICIENT_FUNDS,
-        };
-      }
-
-      const [existingPos] = await this.db
-        .select()
-        .from(positions)
-        .where(and(eq(positions.portfolioId, portfolio.id), eq(positions.symbol, order.symbol)))
-        .limit(1);
-
-      const nextPos = calculateUpdatedPositionOnBuy(
-        existingPos
-          ? {
-              quantity: existingPos.quantity,
-              avgEntryPrice: existingPos.avgEntryPrice,
-              avgEntryFxRate: existingPos.avgEntryFxRate,
-            }
-          : null,
-        order.quantity,
-        quote.price,
-        fx.rate,
-      );
-
-      const positionWrite = existingPos
-        ? this.db
-            .update(positions)
-            .set({
-              quantity: nextPos.quantity,
-              avgEntryPrice: nextPos.avgEntryPrice,
-              avgEntryFxRate: nextPos.avgEntryFxRate,
-              updatedAt: nowIso,
-            })
-            .where(eq(positions.id, existingPos.id))
-        : this.db.insert(positions).values({
-            id: crypto.randomUUID(),
-            portfolioId: portfolio.id,
-            symbol: order.symbol,
-            instrumentCurrency: order.instrumentCurrency,
-            quantity: nextPos.quantity,
-            avgEntryPrice: nextPos.avgEntryPrice,
-            avgEntryFxRate: nextPos.avgEntryFxRate,
-            updatedAt: nowIso,
-          });
-
-      const newCash = roundTo(portfolio.cashBalance + amounts.cashDeltaBase, 4);
-
-      const tradeRecord: typeof trades.$inferInsert = {
-        id: crypto.randomUUID(),
-        portfolioId: portfolio.id,
-        orderId: order.id,
-        symbol: order.symbol,
-        instrumentCurrency: order.instrumentCurrency,
-        side: 'BUY',
-        quantity: order.quantity,
-        executionPrice: quote.price,
-        fxRateToBase: amounts.effectiveFxRate,
-        fxFeeBase: amounts.fxFeeBase,
-        commissionBase: amounts.commissionBase,
-        realizedPnlBase: null,
-        dataSource: quote.source as QuoteSource,
-        quoteTimestamp: quote.quoteTimestamp,
-        notes: null,
-        executedAt: nowIso,
-      };
-
-      // All writes of a fill succeed or fail together
-      await this.db.batch([
-        positionWrite,
-        this.db
-          .update(portfolios)
-          .set({ cashBalance: newCash })
-          .where(eq(portfolios.id, portfolio.id)),
-        this.db.insert(trades).values(tradeRecord),
-        this.db
-          .update(orders)
-          .set({ status: 'FILLED', filledAt: nowIso })
-          .where(eq(orders.id, order.id)),
-      ]);
-
-      const [filledOrder] = await this.db.select().from(orders).where(eq(orders.id, order.id));
-      const [createdTrade] = await this.db
-        .select()
-        .from(trades)
-        .where(eq(trades.id, tradeRecord.id));
-
-      return {
-        filled: true,
-        order: filledOrder ?? order,
-        trade: createdTrade,
-        guardReason: null,
-      };
-    }
-
-    // SELL execution
-    const [existingPos] = await this.db
-      .select()
-      .from(positions)
-      .where(and(eq(positions.portfolioId, portfolio.id), eq(positions.symbol, order.symbol)))
-      .limit(1);
-
-    if (!existingPos || existingPos.quantity + 1e-8 < order.quantity) {
-      await this.db
-        .update(orders)
-        .set({ status: 'REJECTED', rejectionCode: APP_ERROR_CODES.INSUFFICIENT_SHARES })
-        .where(eq(orders.id, order.id));
-      const [rejected] = await this.db.select().from(orders).where(eq(orders.id, order.id));
-      return {
-        filled: false,
-        order: rejected ?? order,
-        guardReason: APP_ERROR_CODES.INSUFFICIENT_SHARES,
-      };
-    }
-
-    const realized = calculateRealizedPnlOnSell({
-      avgEntryPrice: existingPos.avgEntryPrice,
-      avgEntryFxRate: existingPos.avgEntryFxRate,
-      sellQuantity: order.quantity,
-      sellPrice: quote.price,
-      sellMidFxRate: fx.rate,
-      commissionBase: amounts.commissionBase,
-      fxFeeBase: amounts.fxFeeBase,
-    });
-
-    const remainingQty = roundTo(existingPos.quantity - order.quantity, 8);
-    const positionWrite =
-      remainingQty <= 1e-8
-        ? this.db.delete(positions).where(eq(positions.id, existingPos.id))
-        : this.db
-            .update(positions)
-            .set({ quantity: remainingQty, updatedAt: nowIso })
-            .where(eq(positions.id, existingPos.id));
-
-    const newCash = roundTo(portfolio.cashBalance + amounts.cashDeltaBase, 4);
-    const tradeRecord: typeof trades.$inferInsert = {
-      id: crypto.randomUUID(),
-      portfolioId: portfolio.id,
-      orderId: order.id,
-      symbol: order.symbol,
-      instrumentCurrency: order.instrumentCurrency,
-      side: 'SELL',
-      quantity: order.quantity,
-      executionPrice: quote.price,
-      fxRateToBase: amounts.effectiveFxRate,
-      fxFeeBase: amounts.fxFeeBase,
-      commissionBase: amounts.commissionBase,
-      realizedPnlBase: realized.netPnlBase,
-      dataSource: quote.source as QuoteSource,
+    // 4. Final Balance / Position Verification and the writes themselves
+    const { trade, rejection } = await fillOrder(this.db, order, portfolio, settings, {
+      price: quote.price,
+      fxRate: fx.rate,
+      atMs: this.now(),
+      source: quote.source,
       quoteTimestamp: quote.quoteTimestamp,
-      notes: null,
-      executedAt: nowIso,
-    };
-
-    await this.db.batch([
-      positionWrite,
-      this.db
-        .update(portfolios)
-        .set({ cashBalance: newCash })
-        .where(eq(portfolios.id, portfolio.id)),
-      this.db.insert(trades).values(tradeRecord),
-      this.db
-        .update(orders)
-        .set({ status: 'FILLED', filledAt: nowIso })
-        .where(eq(orders.id, order.id)),
-    ]);
-
-    const [filledOrder] = await this.db.select().from(orders).where(eq(orders.id, order.id));
-    const [createdTrade] = await this.db.select().from(trades).where(eq(trades.id, tradeRecord.id));
-
+    });
     return {
-      filled: true,
-      order: filledOrder ?? order,
-      trade: createdTrade,
-      guardReason: null,
+      filled: trade !== null,
+      order: await this.findOrder(orderId),
+      trade: trade ?? undefined,
+      guardReason: rejection,
     };
+  }
+
+  /** Refuses changes while the time the app was not running is still being checked. */
+  public async assertChecked(portfolioId: string): Promise<void> {
+    if (await this.catchUp.ensureChecked(portfolioId)) {
+      throw new DomainError(APP_ERROR_CODES.ORDER_CATCHING_UP, 409);
+    }
+  }
+
+  /** The user's decision about an order whose history could not be checked. */
+  public async resolveReview(orderId: string, action: 'retry' | 'from-now') {
+    const order = await this.findOrder(orderId);
+    await this.findPortfolio(order.portfolioId);
+    if (order.replayIssue) {
+      await this.runExclusive(() =>
+        this.db
+          .update(orders)
+          .set({
+            replayIssue: null,
+            ...(action === 'from-now' ? { checkedUntil: this.now() } : {}),
+          })
+          .where(eq(orders.id, orderId)),
+      );
+      await this.tryExecuteOrder(orderId);
+    }
+    return this.findOrder(orderId);
   }
 
   /**
    * Cancels a PENDING or OPEN order belonging to the current user.
    */
   public async cancelOrder(orderId: string) {
+    const existing = await this.findOrder(orderId);
+    // An order waiting for a decision can always be cancelled
+    if (!existing.replayIssue) await this.assertChecked(existing.portfolioId);
     return this.runExclusive(() => this.cancelActiveOrder(orderId));
   }
 
@@ -627,6 +494,11 @@ export class OrderEngine {
       .from(orders)
       .where(inArray(orders.status, ['PENDING', 'OPEN']))
       .orderBy(desc(orders.createdAt));
+
+    // Gaps are looked for before any order of a portfolio is matched live
+    for (const portfolioId of new Set(activeOrders.map((o) => o.portfolioId))) {
+      await this.catchUp.ensureChecked(portfolioId);
+    }
 
     let filled = 0;
     for (const order of activeOrders) {

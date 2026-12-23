@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type {
+  CatchUpStatus,
   MarketStatus,
   Order,
   Portfolio,
@@ -36,6 +37,7 @@ export function useAppData() {
   const [selectedId, setSelectedId] = useState('');
   const [watchlist, setWatchlist] = useState<WatchlistItem[]>([]);
   const [data, setData] = useState<PortfolioData | null>(null);
+  const [catchUp, setCatchUp] = useState<CatchUpStatus>({ running: false, reportId: 0, items: [] });
 
   const portfolio = portfolios.find((p) => p.id === selectedId) ?? portfolios[0];
   const portfolioId = portfolio?.id ?? '';
@@ -65,6 +67,7 @@ export function useAppData() {
 
   const loadPortfolio = useCallback(async (id: string) => {
     if (!id) return;
+    void apiClient.getCatchUp().then(setCatchUp, () => undefined);
     try {
       const [summary, positions, orders, trades, history] = await Promise.all([
         apiClient.getPortfolioSummary(id),
@@ -82,7 +85,9 @@ export function useAppData() {
   }, []);
 
   usePolling(() => void loadGlobal(), 15_000, 'global');
-  usePolling(() => void loadPortfolio(portfolioId), 15_000, portfolioId);
+  // Watched closely while orders are locked
+  const locked = catchUp.running || (data?.orders.some((o) => o.replay === 'catching_up') ?? false);
+  usePolling(() => void loadPortfolio(portfolioId), locked ? 2_000 : 15_000, portfolioId);
 
   const refresh = useCallback(async () => {
     await Promise.all([loadGlobal(), loadPortfolio(portfolioId)]);
@@ -129,6 +134,9 @@ export function useAppData() {
     orders: active?.orders ?? [],
     trades: active?.trades ?? [],
     history: active?.history ?? [],
+    catchUp,
+    /** Orders of this portfolio are being checked, so it takes no new ones */
+    catchingUp: active?.orders.some((o) => o.replay === 'catching_up') ?? false,
     refresh,
   };
 }

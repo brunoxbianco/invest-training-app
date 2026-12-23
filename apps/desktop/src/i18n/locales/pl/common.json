@@ -177,7 +177,8 @@
     "ERR_PORTFOLIO_NOT_FOUND": "Nie znaleziono portfela.",
     "ERR_SYMBOL_NOT_FOUND": "Nie znaleziono podanego symbolu.",
     "ERR_FX_RATE_UNAVAILABLE": "Nie udało się pobrać kursu walutowego (FX).",
-    "ERR_INTERNAL_ERROR": "Wystąpił wewnętrzny błąd serwera."
+    "ERR_INTERNAL_ERROR": "Wystąpił wewnętrzny błąd serwera.",
+    "ERR_ORDER_CATCHING_UP": "Sprawdzam zlecenia z czasu przerwy. Spróbuj za chwilę."
   },
   "common": {
     "loading": "Wczytywanie…"
@@ -322,5 +323,29 @@
         "W tabeli pozycji widać oba składniki osobno."
       ]
     }
-  ]
+  ],
+  "catchUp": {
+    "running": "Sprawdzam zlecenia z czasu, gdy aplikacja nie działała. Do tego czasu nie można ich zmieniać.",
+    "toDecide": "Zlecenia czekające na Twoją decyzję: {{number}}.",
+    "show": "Pokaż",
+    "results": "Gdy aplikacja nie działała:",
+    "buy": "kupno",
+    "sell": "sprzedaż",
+    "checking": "Sprawdzam…",
+    "needsReview": "Wymaga decyzji",
+    "retry": "Sprawdź ponownie",
+    "fromNow": "Działaj od teraz",
+    "fromNowHint": "Pomija czas przerwy: zlecenie będzie sprawdzane tylko od tej chwili.",
+    "source": "z przerwy (Yahoo)",
+    "issue": {
+      "DATA_UNAVAILABLE": "brak danych historycznych",
+      "TOO_OLD": "przerwa dłuższa niż dostępna historia",
+      "SPLIT": "split akcji w czasie przerwy"
+    },
+    "outcome": {
+      "FILLED": "{{order}}: wykonane po {{price}} ({{at}})",
+      "EXPIRED": "{{order}}: wygasło ({{at}})",
+      "REJECTED": "{{order}}: odrzucone, brak gotówki lub akcji ({{at}})"
+    }
+  }
 }

@@ -9,7 +9,8 @@ Stan na 2026-12-23. Priorytet: aplikacja działająca w przeglądarce. Okno naty
 - Kalendarz sesji USA i blokada wykonania po nieaktualnej cenie.
 - Porównanie portfela z S&P 500 (SPY).
 - Wykres świecowy / liniowy (w obu widokach), wyszukiwarka, obserwowane, katalog spółek, PL / EN.
-- Testy: 53. ESLint, Prettier, CI, migracje bazy.
+- Zlecenia z czasu przerwy odtwarzane na danych historycznych.
+- Testy: 73. ESLint, Prettier, CI, migracje bazy.
 
 ## Etap 1: poprawność silnika (zrobione)
 
@@ -30,9 +31,12 @@ Do zrobienia:
 - Poprawki po Twoim przeglądzie obu widoków.
 - Więcej testów komponentów (są dla panelu zakupu i wykresu historii).
 
-## Zaprojektowane, czeka na decyzję
+## Zlecenia z czasu, gdy aplikacja nie działała (zrobione, gałąź `offline-orders`)
 
-Realizacja zleceń po prawdziwych cenach, gdy aplikacja była wyłączona: [OFFLINE-ORDERS.md](OFFLINE-ORDERS.md).
+Opis: [OFFLINE-ORDERS.md](OFFLINE-ORDERS.md). Do rozważenia później:
+
+- Usługa systemd z API w tle (rzadsze przerwy).
+- Dzienne punkty historii portfela z czasu przerwy.
 
 ## Etap 4: nowe funkcje (do wyboru)
 

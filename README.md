@@ -22,6 +22,8 @@ cp .env.example .env   # then set FINNHUB_API_KEY (optional)
 pnpm dev               # API on http://127.0.0.1:3001, UI on http://127.0.0.1:1420
 ```
 
+Orders do not need the app to be running: after a break (app closed, computer asleep, network down) the API replays the missed sessions on historical bars and fills waiting orders at the prices of that time. See `docs/OFFLINE-ORDERS.md`.
+
 Other commands: `pnpm test`, `pnpm typecheck`, `pnpm build`, `pnpm lint`, `pnpm format`, `pnpm clean`.
 
 The database schema lives in `apps/api/src/db/schema.ts`. After changing it, run `pnpm --filter @invest/api db:generate` and commit the new file in `apps/api/drizzle/`; the API applies it on start.

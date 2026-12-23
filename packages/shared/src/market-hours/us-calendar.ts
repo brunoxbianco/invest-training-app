@@ -432,3 +432,40 @@ export function evaluateExecutionGuard(params: {
 
   return { allowed: true, code: null };
 }
+
+export interface SessionWindow {
+  openAt: number;
+  closeAt: number;
+}
+
+/** Trading sessions that overlap the given period, clipped to it, oldest first. */
+export function getUsSessionsBetween(
+  fromMs: number,
+  toMs: number,
+  includeExtended = false,
+): SessionWindow[] {
+  const sessions: SessionWindow[] = [];
+  if (toMs <= fromMs) return sessions;
+
+  const start = getEtDateParts(fromMs);
+  const end = getEtDateParts(toMs);
+  const endKey = formatYmd(end.year, end.month, end.day);
+  let cursor = { year: start.year, month: start.month, day: start.day };
+
+  while (formatYmd(cursor.year, cursor.month, cursor.day) <= endKey) {
+    if (isUsTradingDay(cursor.year, cursor.month, cursor.day)) {
+      const bounds = getSessionBoundsForTradingDay(cursor.year, cursor.month, cursor.day);
+      const openAt = Math.max(
+        fromMs,
+        includeExtended ? bounds.preMarketOpenAt : bounds.regularOpenAt,
+      );
+      const closeAt = Math.min(
+        toMs,
+        includeExtended ? bounds.afterHoursCloseAt : bounds.regularCloseAt,
+      );
+      if (closeAt > openAt) sessions.push({ openAt, closeAt });
+    }
+    cursor = addDaysYmd(cursor.year, cursor.month, cursor.day, 1);
+  }
+  return sessions;
+}

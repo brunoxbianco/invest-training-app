@@ -1,7 +1,13 @@
 # Zlecenia, gdy aplikacja nie działa — projekt
 
-Stan na 2026-12-23. Dokument projektowy, nic z tego nie jest jeszcze zaimplementowane.
-Numery linii dotyczą drzewa roboczego z tego dnia (silnik był równolegle edytowany).
+Stan na 2026-12-23. **Odtwarzanie jest zaimplementowane** (`apps/api/src/engine/catch-up.ts`, `replay-rules.ts`, `fill.ts`), z decyzjami według rekomendacji. Poniżej pierwotny projekt; numery linii dotyczą kodu sprzed implementacji.
+
+Różnice względem projektu:
+
+- Próg luki to 5 minut czasu sesji (nie 2).
+- Jedna dokładność świec na całą lukę, dobrana do jej początku (1m do 28 dni, 5m do 58, 1h do 728), bez łączenia interwałów.
+- Ponowienia po 5 s, 30 s i 2 min. Po nich wszystkie zlecenia portfela z luką trafiają „do decyzji”.
+- Nie zrobione: usługa systemd i dzienna historia portfela z przerwy.
 
 ## Rekomendacja
 

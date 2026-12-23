@@ -122,9 +122,41 @@ export function OrdersTable({ app, activeOnly = false }: { app: AppData; activeO
               .map((price) => formatCurrency(price, o.instrumentCurrency, i18n.language))
               .join(' → ') || '-'}
           </td>
-          <td>{t(`orders.status.${o.status}`)}</td>
           <td>
-            {isActive(o.status) && (
+            {o.replay === 'catching_up' ? (
+              <span className="text-warn">{t('catchUp.checking')}</span>
+            ) : o.replay === 'needs_review' ? (
+              <span className="text-warn" title={t(`catchUp.issue.${o.replayIssue}`)}>
+                {t('catchUp.needsReview')}
+                <span className="block text-xs text-dim">
+                  {t(`catchUp.issue.${o.replayIssue}`)}
+                </span>
+              </span>
+            ) : (
+              t(`orders.status.${o.status}`)
+            )}
+          </td>
+          <td>
+            {o.replay === 'needs_review' && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => void apiClient.retryCheck(o.id).finally(app.refresh)}
+                  className="mr-3 text-xs font-medium text-acc hover:underline"
+                >
+                  {t('catchUp.retry')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void apiClient.skipGap(o.id).finally(app.refresh)}
+                  className="mr-3 text-xs font-medium text-acc hover:underline"
+                  title={t('catchUp.fromNowHint')}
+                >
+                  {t('catchUp.fromNow')}
+                </button>
+              </>
+            )}
+            {isActive(o.status) && o.replay !== 'catching_up' && (
               <button
                 type="button"
                 onClick={() => void apiClient.cancelOrder(o.id).finally(app.refresh)}
@@ -174,7 +206,8 @@ export function TradesTable({ app }: { app: AppData }) {
               : formatSignedCurrency(tr.realizedPnlBase, base, i18n.language)}
           </td>
           <td className="text-xs text-dim">
-            {tr.dataSource} · {formatDateTime(tr.quoteTimestamp, i18n.language)}
+            {tr.dataSource === 'yahoo_replay' ? t('catchUp.source') : tr.dataSource} ·{' '}
+            {formatDateTime(tr.quoteTimestamp, i18n.language)}
           </td>
         </tr>
       ))}

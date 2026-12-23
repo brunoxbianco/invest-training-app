@@ -211,7 +211,11 @@ export function BuyPanel({ app, symbol, name, quote, fxRate }: BuyPanelProps) {
         <p className="m-0 text-sm text-warn">{t('market.closedQueueHint')}</p>
       )}
 
-      <button type="submit" disabled={submitting || quantity <= 0} className="btn-primary">
+      <button
+        type="submit"
+        disabled={submitting || quantity <= 0 || app.catchingUp}
+        className="btn-primary"
+      >
         {submitting
           ? t('market.submitting')
           : side === 'BUY'

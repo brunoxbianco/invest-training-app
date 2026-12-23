@@ -58,6 +58,9 @@ export const orders = sqliteTable('orders', {
   createdAt: text('created_at').notNull(),
   filledAt: text('filled_at'),
   stopTriggeredAt: text('stop_triggered_at'),
+  /** UTC ms up to which the order is known to have been checked against the market */
+  checkedUntil: integer('checked_until'),
+  replayIssue: text('replay_issue'),
 });
 
 export const positions = sqliteTable(

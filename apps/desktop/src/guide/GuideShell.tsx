@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Settings } from 'lucide-react';
 import { LanguageButton, ModeSwitch, OfflineBanner } from '../components/controls';
+import { CatchUpBanner } from '../components/CatchUpBanner';
 import type { AppData } from '../hooks/useAppData';
 import type { useHashRoute, View } from '../hooks/useHashRoute';
 import { SettingsPage } from '../pages/SettingsPage';
@@ -26,6 +27,7 @@ export function GuideShell({
   return (
     <div className="flex h-full flex-col">
       <OfflineBanner app={app} />
+      <CatchUpBanner app={app} />
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3 md:px-7">
         <div className="flex flex-wrap items-center gap-4">
           <b className="text-lg">{t('app.name')}</b>

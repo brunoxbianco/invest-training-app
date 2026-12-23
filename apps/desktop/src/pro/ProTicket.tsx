@@ -232,7 +232,7 @@ export function ProTicket({ app, symbol, quote, fxRate }: ProTicketProps) {
 
       <button
         type="submit"
-        disabled={submitting}
+        disabled={app.catchingUp || submitting}
         className={`rounded py-2.5 font-semibold disabled:opacity-50 ${
           side === 'BUY' ? 'bg-up text-acc-fg' : 'bg-down text-white'
         }`}

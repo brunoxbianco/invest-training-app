@@ -67,6 +67,31 @@ export interface Order {
   filledAt: string | null;
   /** Set once the stop price of a STOP_LIMIT order has been touched */
   stopTriggeredAt: string | null;
+  /** Why the time the app was not running could not be checked for this order */
+  replayIssue?: ReplayIssue | null;
+  /** Set while that time is being checked or waits for the user's decision */
+  replay?: 'catching_up' | 'needs_review' | null;
+}
+
+export type ReplayIssue = 'DATA_UNAVAILABLE' | 'TOO_OLD' | 'SPLIT';
+
+export interface CatchUpItem {
+  orderId: string;
+  portfolioId: string;
+  symbol: string;
+  side: OrderSide;
+  quantity: number;
+  outcome: 'FILLED' | 'EXPIRED' | 'REJECTED' | 'NEEDS_REVIEW';
+  price: number | null;
+  /** When it happened on the market */
+  at: string | null;
+}
+
+export interface CatchUpStatus {
+  running: boolean;
+  /** Changes whenever new results arrive */
+  reportId: number;
+  items: CatchUpItem[];
 }
 
 export interface Position {

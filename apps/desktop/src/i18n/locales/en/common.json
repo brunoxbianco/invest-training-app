@@ -177,7 +177,8 @@
     "ERR_PORTFOLIO_NOT_FOUND": "Portfolio not found.",
     "ERR_SYMBOL_NOT_FOUND": "Symbol not found.",
     "ERR_FX_RATE_UNAVAILABLE": "Unable to fetch FX exchange rate.",
-    "ERR_INTERNAL_ERROR": "Internal server error."
+    "ERR_INTERNAL_ERROR": "Internal server error.",
+    "ERR_ORDER_CATCHING_UP": "Orders from the gap are being checked. Try again in a moment."
   },
   "common": {
     "loading": "Loading…"
@@ -322,5 +323,29 @@
         "The positions table shows both parts separately."
       ]
     }
-  ]
+  ],
+  "catchUp": {
+    "running": "Checking orders from the time the app was not running. They cannot be changed until then.",
+    "toDecide": "Orders waiting for your decision: {{number}}.",
+    "show": "Show",
+    "results": "While the app was not running:",
+    "buy": "buy",
+    "sell": "sell",
+    "checking": "Checking…",
+    "needsReview": "Needs your decision",
+    "retry": "Check again",
+    "fromNow": "Start from now",
+    "fromNowHint": "Ignores the gap: the order is only checked from this moment on.",
+    "source": "from the gap (Yahoo)",
+    "issue": {
+      "DATA_UNAVAILABLE": "no historical data",
+      "TOO_OLD": "gap longer than the available history",
+      "SPLIT": "stock split during the gap"
+    },
+    "outcome": {
+      "FILLED": "{{order}}: filled at {{price}} ({{at}})",
+      "EXPIRED": "{{order}}: expired ({{at}})",
+      "REJECTED": "{{order}}: rejected, not enough cash or shares ({{at}})"
+    }
+  }
 }

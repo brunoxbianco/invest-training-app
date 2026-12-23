@@ -36,6 +36,7 @@ export interface BuildAppOptions {
   marketData?: MarketDataProvider;
   nowProvider?: () => number;
   startOrderEngineLoop?: boolean;
+  catchUpRetryDelaysMs?: number[];
   logger?: boolean;
   allowedOrigins?: string[];
 }
@@ -75,6 +76,7 @@ export async function buildApp(options: BuildAppOptions): Promise<BuiltApp> {
     marketData,
     maxQuoteAgeMs: options.maxQuoteAgeMs ?? 60_000,
     nowProvider: options.nowProvider,
+    catchUpRetryDelaysMs: options.catchUpRetryDelaysMs,
   });
 
   if (options.startOrderEngineLoop) {
@@ -168,6 +170,8 @@ export async function buildApp(options: BuildAppOptions): Promise<BuiltApp> {
     portfolioId: string,
     summary: { totalEquity: number; cashBalance: number; positionsValue: number },
   ) {
+    // Values from the middle of a replay would be a mix of old and new holdings
+    if (orderEngine.catchUp.isRunning(portfolioId)) return;
     const recordedAt = new Date(options.nowProvider?.() ?? Date.now()).toISOString();
     const hour = recordedAt.slice(0, 13);
     await db
@@ -334,6 +338,14 @@ export async function buildApp(options: BuildAppOptions): Promise<BuiltApp> {
       });
     }
 
+    // These change how orders fill, so they must hold still during a replay
+    const changesTradingRules = Object.keys(parsed.data).some(
+      (key) => key !== 'language' && key !== 'uiMode',
+    );
+    if (changesTradingRules && orderEngine.catchUp.isRunning()) {
+      return reply.status(409).send({ code: APP_ERROR_CODES.ORDER_CATCHING_UP });
+    }
+
     await db
       .update(userSettings)
       .set(parsed.data)
@@ -391,6 +403,7 @@ export async function buildApp(options: BuildAppOptions): Promise<BuiltApp> {
       return reply.status(404).send({ code: APP_ERROR_CODES.PORTFOLIO_NOT_FOUND });
     }
 
+    await orderEngine.assertChecked(id);
     await db
       .delete(portfolios)
       .where(and(eq(portfolios.id, id), eq(portfolios.userId, LOCAL_DEFAULT_USER_ID)));
@@ -417,6 +430,16 @@ export async function buildApp(options: BuildAppOptions): Promise<BuiltApp> {
     return orderEngine.cancelOrder(request.params.id);
   });
 
+  app.post<{ Params: { id: string } }>('/api/orders/:id/retry-check', async (request) => {
+    return orderEngine.resolveReview(request.params.id, 'retry');
+  });
+
+  app.post<{ Params: { id: string } }>('/api/orders/:id/skip-gap', async (request) => {
+    return orderEngine.resolveReview(request.params.id, 'from-now');
+  });
+
+  app.get('/api/catch-up', async () => orderEngine.catchUp.status());
+
   app.get<{ Params: { id: string } }>('/api/portfolios/:id/orders', async (request, reply) => {
     const [portfolio] = await db
       .select()
@@ -430,11 +453,23 @@ export async function buildApp(options: BuildAppOptions): Promise<BuiltApp> {
       return reply.status(404).send({ code: APP_ERROR_CODES.PORTFOLIO_NOT_FOUND });
     }
 
-    return db
+    const catchingUp = await orderEngine.catchUp.ensureChecked(portfolio.id);
+    const rows = await db
       .select()
       .from(orders)
       .where(eq(orders.portfolioId, portfolio.id))
       .orderBy(desc(orders.createdAt));
+    return rows.map((order) => {
+      const active = order.status === 'PENDING' || order.status === 'OPEN';
+      const replay = !active
+        ? null
+        : order.replayIssue
+          ? 'needs_review'
+          : catchingUp
+            ? 'catching_up'
+            : null;
+      return { ...order, replay };
+    });
   });
 
   app.get<{ Params: { id: string } }>('/api/portfolios/:id/trades', async (request, reply) => {

@@ -56,7 +56,10 @@ export function GuidePortfolio({
             <h3 className="mb-2 font-semibold">{t('guide.holdings')}</h3>
             <PositionsTable app={app} onOpen={onOpen} />
           </section>
-          <details className="card text-sm">
+          <details
+            className="card text-sm"
+            open={app.orders.some((o) => o.replay === 'needs_review') || undefined}
+          >
             <summary className="font-semibold">{t('orders.title')}</summary>
             <h3 className="mb-1 mt-3 font-semibold">{t('orders.allOrders')}</h3>
             <OrdersTable app={app} />

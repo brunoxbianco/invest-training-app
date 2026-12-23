@@ -3,7 +3,8 @@ export type CurrencyCode = (typeof SUPPORTED_CURRENCIES)[number];
 
 export type MarketSessionState = 'OPEN' | 'PRE_MARKET' | 'AFTER_HOURS' | 'CLOSED';
 
-export type QuoteSource = 'finnhub_ws' | 'finnhub_rest' | 'alpaca_ws' | 'yahoo' | 'cache' | 'sim';
+export type QuoteSource =
+  'finnhub_ws' | 'finnhub_rest' | 'alpaca_ws' | 'yahoo' | 'yahoo_replay' | 'cache' | 'sim';
 
 export interface Quote {
   symbol: string;

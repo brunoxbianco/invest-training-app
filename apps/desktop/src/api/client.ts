@@ -1,4 +1,5 @@
 import type {
+  CatchUpStatus,
   ApiErrorResponse,
   AppErrorCode,
   Candle,
@@ -168,6 +169,17 @@ export const apiClient = {
       method: 'POST',
       body: JSON.stringify({}),
     }),
+  retryCheck: (id: string) =>
+    request<Order>(`/api/orders/${encodeURIComponent(id)}/retry-check`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    }),
+  skipGap: (id: string) =>
+    request<Order>(`/api/orders/${encodeURIComponent(id)}/skip-gap`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    }),
+  getCatchUp: () => request<CatchUpStatus>('/api/catch-up'),
   triggerEngineTick: () =>
     request<{ checked: number; filled: number }>('/api/engine/tick', {
       method: 'POST',
