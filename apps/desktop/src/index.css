@@ -3,20 +3,54 @@
 /* Two looks share one set of tokens: "pro" (dark terminal) and "guide" (light). */
 :root,
 [data-ui='guide'] {
-  color-scheme: light;
-  --ui-bg: #f7f5f0;
-  --ui-surface: #ffffff;
-  --ui-line: #e6e1d6;
-  --ui-soft: #eeeae0;
-  --ui-fg: #242a2f;
-  --ui-dim: #666c73;
-  --ui-up: #1a7f5a;
-  --ui-down: #bd3f35;
-  --ui-acc: #2f5fd0;
-  --ui-acc-fg: #ffffff;
-  --ui-tip: #fdf3d7;
-  --ui-tip-line: #ecd994;
-  --ui-warn: #8a5a00;
+  color-scheme: dark;
+  --ui-bg: #0b0e14;
+  --ui-surface: #11151f;
+  --ui-line: #222938;
+  --ui-soft: #232b3b;
+  --ui-fg: #d7dce5;
+  --ui-dim: #8590a6;
+  --ui-up: #22ab94;
+  --ui-down: #f7525f;
+  --ui-acc: #22ab94;
+  --ui-acc-fg: #04120f;
+  --ui-tip: #2a2414;
+  --ui-tip-line: #5a4a1c;
+  --ui-warn: #f0b90b;
+}
+
+[data-ui='pro'] {
+  color-scheme: dark;
+  --ui-bg: #0b0e14;
+  --ui-surface: #11151f;
+  --ui-line: #222938;
+  --ui-soft: #232b3b;
+  --ui-fg: #d7dce5;
+  --ui-dim: #8590a6;
+  --ui-up: #22ab94;
+  --ui-down: #f7525f;
+  --ui-acc: #22ab94;
+  --ui-acc-fg: #04120f;
+  --ui-tip: #2a2414;
+  --ui-tip-line: #5a4a1c;
+  --ui-warn: #f0b90b;
+}
+
+[data-ui='guide'] {
+  color-scheme: dark;
+  --ui-bg: #0b0e14;
+  --ui-surface: #11151f;
+  --ui-line: #222938;
+  --ui-soft: #232b3b;
+  --ui-fg: #d7dce5;
+  --ui-dim: #8590a6;
+  --ui-up: #22ab94;
+  --ui-down: #f7525f;
+  --ui-acc: #22ab94;
+  --ui-acc-fg: #04120f;
+  --ui-tip: #2a2414;
+  --ui-tip-line: #5a4a1c;
+  --ui-warn: #f0b90b;
 }
 
 [data-ui='pro'] {
